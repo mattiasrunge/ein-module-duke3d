@@ -1178,7 +1178,7 @@ index 42897b8..4791123 100644
      zlibcompflags = getbits(16); //Actually 2 fields: 8:compmethflags, 8:addflagscheck
      do
 diff --git a/source/build/src/mdsprite.cpp b/source/build/src/mdsprite.cpp
-index 0c93d5d..6a2ffaa 100644
+index da287f3..24f6a67 100644
 --- a/source/build/src/mdsprite.cpp
 +++ b/source/build/src/mdsprite.cpp
 @@ -728,11 +728,13 @@ int32_t mdloadskin(md2model_t *m, int32_t number, int32_t pal, int32_t surf)
@@ -1196,7 +1196,7 @@ index 0c93d5d..6a2ffaa 100644
          if (pal < (MAXPALOOKUPS - RESERVEDPALS))
              m->usesalpha = hasalpha;
 diff --git a/source/build/src/polymost.cpp b/source/build/src/polymost.cpp
-index d0f097d..20b191a 100644
+index 25eb88b..54122dc 100644
 --- a/source/build/src/polymost.cpp
 +++ b/source/build/src/polymost.cpp
 @@ -33,7 +33,13 @@ int32_t r_detailmapping = 1;
@@ -1238,7 +1238,7 @@ index d0f097d..20b191a 100644
  
  #ifdef EDUKE32_GLES
  int32_t glusetexcompr = 2;
-@@ -2408,6 +2423,54 @@ uint8_t *gloadindexedtile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_t
+@@ -2410,6 +2425,54 @@ uint8_t *gloadindexedtile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_t
      return pic;
  }
  
@@ -1293,7 +1293,7 @@ index d0f097d..20b191a 100644
  coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_t *const tsiz, vec2_t *const siz, char *const onebitalpha, polytintflags_t effect,
                                               int32_t dapalnum, char *const al)
  {
-@@ -2472,6 +2535,9 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
+@@ -2474,6 +2537,9 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
  
      char* cptr = britable[gammabrightness ? 0 : curbrightness];
  
@@ -1303,7 +1303,7 @@ index d0f097d..20b191a 100644
      for (bssize_t y = 0, j = 0; y < tsiz->y; ++y, j += siz->x)
      {
          coltype tcol, * rpptr = &pic[j];
-@@ -2490,6 +2556,7 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
+@@ -2492,6 +2558,7 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
              rpptr[x] = tcol;
          }
      }
@@ -1311,7 +1311,7 @@ index d0f097d..20b191a 100644
  
      return pic;
  }
-@@ -2591,11 +2658,13 @@ int32_t gloadtile_hi(int32_t dapic, int32_t dapalnum, int32_t facen, hicreplctyp
+@@ -2593,11 +2660,13 @@ int32_t gloadtile_hi(int32_t dapic, int32_t dapalnum, int32_t facen, hicreplctyp
                      Bmemcpy(&pic[siz.x * tsiz.y], pic, (siz.y - tsiz.y) * siz.x << 2);
              }
  
@@ -1325,7 +1325,7 @@ index d0f097d..20b191a 100644
  
              // end CODEDUP
  
-@@ -2759,13 +2828,13 @@ static inline bool polymost_spriteIsLegacyVoxel(tspritetype const * const tspr)
+@@ -2761,13 +2830,13 @@ static inline bool polymost_spriteIsLegacyVoxel(tspritetype const * const tspr)
  {
      auto const tsprflags = tspr->clipdist;
      auto const picnum = tspr->picnum;
@@ -1341,7 +1341,7 @@ index d0f097d..20b191a 100644
  }
  
  int32_t polymost_maskWallHasTranslucency(uwalltype const * const wall)
-@@ -6617,7 +6686,7 @@ void polymost_scansector(int32_t sectnum)
+@@ -6619,7 +6688,7 @@ void polymost_scansector(int32_t sectnum)
                  ((s.x * gcosang) + (s.y * gsinang) > 0))
              {
                  if ((spr->cstat & (CSTAT_SPRITE_ONE_SIDED|CSTAT_SPRITE_ALIGNMENT)) != (CSTAT_SPRITE_ONE_SIDED|CSTAT_SPRITE_ALIGNMENT_WALL) ||

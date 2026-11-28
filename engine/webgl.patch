@@ -131,8 +131,24 @@ index 47fbadf..1e9286c 100644
      if (!glIsProgram(shaderProgramID))
      {
          shaderProgramID = glCreateProgram();
+diff --git a/source/build/src/mdsprite.cpp b/source/build/src/mdsprite.cpp
+index 0c93d5d..da287f3 100644
+--- a/source/build/src/mdsprite.cpp
++++ b/source/build/src/mdsprite.cpp
+@@ -2072,7 +2072,10 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+     g = 32.f/(fxdimen*gxyaspect);
+     m0.y *= f; m1.y *= f; a0.y = (((float)(tspr->x+spriteext[tspr->owner].mdposition_offset.x-globalposx))*  (1.f/1024.f) + a0.y)*f;
+     m0.x *=-f; m1.x *=-f; a0.x = ((k1     -fglobalposy) * -(1.f/1024.f) + a0.x)*-f;
+-    m0.z *= g; m1.z *= g; a0.z = ((k0     -fglobalposz) * -(1.f/16384.f) + a0.z)*g;
++    // A shadow (TSPR_FLAGS_MDHACK) lies one unit above the floor, as voxmodel.cpp has its voxels', so it
++    // does not fight the floor for the depth buffer.
++    float const shadowHack = (tsprflags & TSPR_FLAGS_MDHACK) ? 1.f : 0.f;
++    m0.z *= g; m1.z *= g; a0.z = ((k0     -fglobalposz - shadowHack) * -(1.f/16384.f) + a0.z)*g;
+ 
+     md3_vox_calcmat_common(tspr, &a0, f, mat);
+ 
 diff --git a/source/build/src/polymost.cpp b/source/build/src/polymost.cpp
-index c2f8df6..d0f097d 100644
+index c2f8df6..25eb88b 100644
 --- a/source/build/src/polymost.cpp
 +++ b/source/build/src/polymost.cpp
 @@ -20,6 +20,7 @@ Ken Silverman's official web site: http://www.advsys.net/ken
@@ -180,7 +196,18 @@ index c2f8df6..d0f097d 100644
              glDeleteSync(drawpolyVertsSync[i]);
  
      Bmemset(drawpolyVertsSync, 0, sizeof(drawpolyVertsSync));
-@@ -10041,6 +10054,9 @@ void polymost_initosdfuncs(void)
+@@ -1451,7 +1464,9 @@ static void resizeglcheck(void)
+     float m[4][4];
+     Bmemset(m,0,sizeof(m));
+     float const nearclip = 4.f / (gxyaspect * gyxscale * 512.f);
+-    float const farclip = 8.f;
++    // Without depth clamping (WebGL has none) the far plane goes far enough to take in the skybox,
++    // which is drawn at a distance that reaches past 8 in its corners.
++    float const farclip = glinfo.depthclamp ? 8.f : 1024.f;
+ 
+     m[0][0] = 1.f;
+     m[1][1] = fxdimen / (fydimen * ratio);
+@@ -10041,6 +10056,9 @@ void polymost_initosdfuncs(void)
          { "r_downsize","controls downsizing factor (quality) for hires textures",(void *) &r_downsize, CVAR_INT|CVAR_FUNCPTR, 0, 5 },
          { "r_finishbeforeswap", "run glFinish() before swapping when 'r_glfinish' is 1 and when not using KMT vsync", (void *) &r_finishbeforeswap, CVAR_BOOL, 0, 1 },
          { "r_fullbrights","enable/disable fullbright textures",(void *) &r_fullbrights, CVAR_BOOL, 0, 1 },
