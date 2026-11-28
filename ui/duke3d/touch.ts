@@ -4,8 +4,10 @@ import { type Binds, bindsFor, defaultKeysOf, keysOf } from './binds.ts';
 import { codeOf } from './keys.ts';
 
 /**
- * Duke Nukem 3D on a touch screen, beside the game: on the left a d-pad that walks and turns and
- * moves through the menus, with Menu and OK over it; on the right Fire, the largest and lowest, with
+ * Duke Nukem 3D on a touch screen, beside the game: on the left a d-pad that walks and turns, slowly
+ * near its middle and faster further out, opens with a tap in its middle, and
+ * moves through the menus, with Menu and OK over it; by the game's edge a slider that aims up
+ * and down, slid aside to jump or fire; on the right Fire, the largest and lowest, with
  * Open, Jump, Crouch, Run and the next weapon around it; and a finger dragged over the game turns
  * and aims, as the mouse does. Each button presses the player's own key for what it does, read from
  * their settings (`binds.ts`), or a new player's where they have none.
@@ -22,6 +24,15 @@ const DARK = '#3a3a40';
  * of 1024 to the turn, so as far for each pixel.
  */
 const LOOK = 3.5;
+
+/**
+ * How fast the d-pad turns with the thumb at its rim, in the mouse's steps a second: about 200° a
+ * second, each step turning 19.6 / 32 of Build's 2048 angles to the turn (`LOOK`), 0.108°.
+ */
+const TURN = 1860;
+
+/** How fast the slider aims up or down with the thumb at an end: about 100° a second, a step aiming as far as it turns. */
+const AIM = 930;
 
 /** The keys the menus read as a way to go, whatever they are bound to, by the way: the arrows and the keypad's. */
 const MENU_KEYS = { up: ['Up', 'Kpad8'], down: ['Down', 'Kpad2'], left: ['Left', 'Kpad4'], right: ['Right', 'Kpad6'] };
@@ -75,11 +86,23 @@ export const touch: GameTouch<Game> = {
           left: keyFor(binds, 'Turn_Left', MENU_KEYS.left),
           right: keyFor(binds, 'Turn_Right', MENU_KEYS.right),
         },
+        turn: TURN,
+        center: { key: keyFor(binds, 'Open'), label: 'Open' },
       },
       pill('menu', 27, 'Escape', 'Menu'),
       pill('ok', 73, 'Enter', 'OK'),
     ];
     const right: TouchControl[] = [
+      {
+        kind: 'slider',
+        id: 'aim',
+        x: -22,
+        y: 110,
+        size: 130,
+        look: AIM,
+        keys: { left: keyFor(binds, 'Jump'), right: keyFor(binds, 'Fire') },
+        labels: { left: 'Jump', right: 'Fire' },
+      },
       button('fire', 62, 150, 54, 'Fire', 'Fire', RED),
       button('jump', 16, 148, 30, 'Jump', 'Jump'),
       button('crouch', 20, 186, 26, 'Crouch', 'Crouch'),
