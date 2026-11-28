@@ -6,14 +6,13 @@ import { codeOf } from './keys.ts';
 /**
  * Duke Nukem 3D on a touch screen, beside the game: on the left a d-pad that walks and turns, slowly
  * near its middle and faster further out, opens with a tap in its middle, and
- * moves through the menus, with Menu and OK over it; by the game's edge a slider that aims up
- * and down, slid aside to jump or fire; on the right Fire, the largest and lowest, with
- * Open, Jump, Crouch, Run and the next weapon around it; and a finger dragged over the game turns
+ * moves through the menus, with Menu and OK over it; on the right a slider that aims up and down and
+ * levels the view as it is let go, slid aside to jump or fire, with the next weapon above it and Run,
+ * on until tapped again, and Crouch below; and a finger dragged over the game turns
  * and aims, as the mouse does. Each button presses the player's own key for what it does, read from
  * their settings (`binds.ts`), or a new player's where they have none.
  */
 
-const RED = '#c8342e';
 const DARK = '#3a3a40';
 
 /**
@@ -62,7 +61,7 @@ function keyFor(binds: Binds, name: string, prefer: string[] = []): string {
 export const touch: GameTouch<Game> = {
   controls(_game, kept) {
     const binds = bindsFor(kept);
-    const button = (id: string, x: number, y: number, size: number, name: string, label: string, color = DARK): TouchControl => ({
+    const button = (id: string, x: number, y: number, size: number, name: string, label: string, toggle = false): TouchControl => ({
       kind: 'button',
       id,
       x,
@@ -70,7 +69,8 @@ export const touch: GameTouch<Game> = {
       size,
       key: keyFor(binds, name),
       label,
-      color,
+      color: DARK,
+      ...(toggle ? { toggle } : {}),
     });
     const pill = (id: string, x: number, key: string, label: string): TouchControl => ({ kind: 'button', id, x, y: 58, size: 40, key, label, shape: 'pill' });
     const left: TouchControl[] = [
@@ -93,22 +93,20 @@ export const touch: GameTouch<Game> = {
       pill('ok', 73, 'Enter', 'OK'),
     ];
     const right: TouchControl[] = [
+      button('weapon', 50, 20, 30, 'Next_Weapon', 'Weapon'),
       {
         kind: 'slider',
         id: 'aim',
-        x: -22,
-        y: 110,
-        size: 130,
+        x: 50,
+        y: 100,
+        size: 124,
         look: AIM,
         keys: { left: keyFor(binds, 'Jump'), right: keyFor(binds, 'Fire') },
         labels: { left: 'Jump', right: 'Fire' },
+        center: keyFor(binds, 'Center_View'),
       },
-      button('fire', 62, 150, 54, 'Fire', 'Fire', RED),
-      button('jump', 16, 148, 30, 'Jump', 'Jump'),
-      button('crouch', 20, 186, 26, 'Crouch', 'Crouch'),
-      button('open', 34, 104, 32, 'Open', 'Open'),
-      button('run', 78, 90, 32, 'Run', 'Run'),
-      button('weapon', 56, 46, 30, 'Next_Weapon', 'Weapon'),
+      button('run', 32, 182, 28, 'Run', 'Run', true),
+      button('crouch', 70, 182, 28, 'Crouch', 'Crouch'),
     ];
     return { left, right };
   },

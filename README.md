@@ -88,17 +88,17 @@ forward and back the drawing shows the keys you strafe with when they are
 letters, as WASD's are, and the ones you turn with when they are not.
 
 On a phone or a tablet the game is shown full screen, turned on its side, with
-its controls on either side of it. On the left a pad walks forward and back and
-turns, slowly near its middle and faster further out, opens with a tap in its
-middle, and moves through the menus too; **Menu** over it is Escape and
+its controls on either side of it. On the left a joystick walks forward and back
+and turns, slowly near its middle and faster the further out, opens with a tap
+in its middle, and moves through the menus too; **Menu** over it is Escape and
 **OK** Enter, which chooses in the menus and uses the item held in the game. On
-the right are **Fire**, the largest, **Open**, **Jump**, **Crouch**, **Run**,
-held as Shift is, and **Weapon**, the next one. By the game's right edge a slider
-aims up and down, faster the further from its middle, and slid a little left
-jumps, right fires. A finger dragged over the game
-turns and aims as the mouse does, about half a turn across it. Each button
-presses the key your settings have for it, the keys above for a new player, and
-forward and back the keypad's 8 and 2, which the menus also read as up and down.
+the right a slider aims up and down, faster the further from its middle, and
+levels the view again when let go; slid a little left it jumps, right it fires.
+**Weapon** above it takes the next weapon; below it **Run** runs until tapped
+again, and **Crouch** crouches while held. A finger dragged over the game turns
+and aims as the mouse does, about half a turn across it. Each control presses
+the key your settings have for it, the keys above for a new player, and forward
+and back the keypad's 8 and 2, which the menus also read as up and down.
 **Edit controls** on the games page moves, sizes, renames or hides them.
 
 The page shows the game at the shape of its video mode, 16:9 at 1280 by 720, and

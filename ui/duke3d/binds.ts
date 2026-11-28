@@ -25,6 +25,7 @@ const DEFAULT_KEYS: Record<string, string[]> = {
   Crouch: ['C'],
   Next_Weapon: ["'"],
   Previous_Weapon: [';'],
+  Center_View: ['KPad5'],
 };
 
 /** A new player's mouse buttons (`engine/`): the left fires, the right opens, the middle walks forward, the wheel changes weapon. */
