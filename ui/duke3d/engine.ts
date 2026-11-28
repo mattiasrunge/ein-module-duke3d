@@ -3,7 +3,8 @@ import { execCommand } from '@ein/ui/signals';
 import type { RunningGame, StartOptions } from '@games/adapter';
 import { fetchFile, startWorkerGame } from '@games/worker';
 import type { InstalledGame, Pack } from '../../lib/api.ts';
-import { character, scancode } from './keys.ts';
+import { typedCharacter } from '@games/key-names';
+import { scancode } from './keys.ts';
 import { type DukeStart, GAME_DIR } from './start.ts';
 
 /** Where the module's built engine sits in EiN's tree. */
@@ -81,7 +82,7 @@ export async function startDuke(
         const key = scancode(code);
         if (key === undefined) return false;
         post({ type: 'key', pressed, key });
-        const typed = pressed ? character(code, shift) : undefined;
+        const typed = pressed ? typedCharacter(code, shift) : undefined;
         if (typed) post({ type: 'char', character: typed.charCodeAt(0) });
         return true;
       },

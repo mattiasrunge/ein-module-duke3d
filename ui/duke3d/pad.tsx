@@ -1,5 +1,5 @@
-import { Box, Text } from '@mantine/core';
 import type { KeptFiles } from '@games/adapter';
+import { KeyCap, MouseDrawing, PadDrawing, PadNote } from '@games/keyboard';
 import type { Game } from '../../lib/api.ts';
 import { bindsFor, keysOf } from './binds.ts';
 
@@ -76,69 +76,26 @@ function keyName(key: string): string {
 
 /** A key cap at `x`,`y`, `w` wide: the player's key for the action on it, the action's name under it, dim when no key does it. */
 function Cap({ x, y, w, action, keys }: { x: number; y: number; w: number; action: string; keys: string[] }) {
-  const label = keys.length ? keyLabel(keys[0]) : '—';
-  const size = label.length > 2 ? 9 : 13;
-  return (
-    <g data-duke3d-pad-key={action} opacity={keys.length ? 1 : 0.5}>
-      <title>{keys.length ? `${action}: ${keys.map(keyName).join(' or ')}` : `${action}: no key`}</title>
-      <rect x={x} y={y} width={w} height={24} rx={4} fill='#2b2b30' stroke='#55555e' strokeWidth={1.5} />
-      <text
-        x={x + w / 2}
-        y={y + 12}
-        dy='0.36em'
-        textAnchor='middle'
-        fontSize={size}
-        fontWeight={700}
-        fill='#fff'
-        style={{ fontFamily: 'var(--mantine-font-family-monospace)' }}
-      >
-        {label}
-      </text>
-      <Name x={x + w / 2} y={y + 33}>{action}</Name>
-    </g>
-  );
-}
-
-/** An action's name in the drawing. */
-function Name({ x, y, children }: { x: number; y: number; children: string }) {
-  return (
-    <text
-      x={x}
-      y={y}
-      textAnchor='middle'
-      fontSize={8}
-      fontWeight={700}
-      fill='#c4c4d0'
-      style={{ letterSpacing: 0.4, paintOrder: 'stroke', stroke: 'rgba(0,0,0,0.55)', strokeWidth: 2.5 }}
-    >
-      {children.toUpperCase()}
-    </text>
-  );
+  const title = keys.length ? `${action}: ${keys.map(keyName).join(' or ')}` : `${action}: no key`;
+  return <KeyCap id={action} x={x} y={y} w={w} label={keys.length ? keyLabel(keys[0]) : undefined} name={action} title={title} dim={!keys.length} />;
 }
 
 /** The mouse at `x`,`y`: what its buttons do on them, and its wheel's two ways and its click under them. */
 function Mouse({ x, y, buttons }: { x: number; y: number; buttons: string[] }) {
-  const w = 86;
-  const h = 116;
-  const mid = x + w / 2;
   const button = (index: number) => buttons[index] ? actionOf(buttons[index]) : '';
   const click = button(MIDDLE);
   return (
-    <g data-duke3d-pad-mouse>
-      <title>
-        {`Left button: ${button(LEFT) || 'nothing'}. Right button: ${button(RIGHT) || 'nothing'}. Middle button: ${click || 'nothing'}. Wheel up: ${
-          button(WHEEL_UP) || 'nothing'
-        }, down: ${button(WHEEL_DOWN) || 'nothing'}.`}
-      </title>
-      <rect x={x} y={y} width={w} height={h} rx={40} fill='#1f1f23' stroke='#55555e' strokeWidth={1.5} />
-      <path d={`M ${x} ${y + 50} H ${x + w} M ${mid} ${y} V ${y + 50}`} stroke='#55555e' strokeWidth={1.5} />
-      <rect x={mid - 5} y={y + 12} width={10} height={24} rx={5} fill='#55555e' />
-      <Name x={x + 21} y={y + 32}>{button(LEFT)}</Name>
-      <Name x={x + w - 21} y={y + 32}>{button(RIGHT)}</Name>
-      <Name x={mid} y={y + 66}>{`▲ ${button(WHEEL_UP) || 'nothing'}`}</Name>
-      <Name x={mid} y={y + 79}>{`▼ ${button(WHEEL_DOWN) || 'nothing'}`}</Name>
-      {click && <Name x={mid} y={y + 95}>{`● ${click}`}</Name>}
-    </g>
+    <MouseDrawing
+      x={x}
+      y={y}
+      left={button(LEFT)}
+      right={button(RIGHT)}
+      wheel={{ up: button(WHEEL_UP) || 'nothing', down: button(WHEEL_DOWN) || 'nothing' }}
+      middle={click}
+      title={`Left button: ${button(LEFT) || 'nothing'}. Right button: ${button(RIGHT) || 'nothing'}. Middle button: ${click || 'nothing'}. Wheel up: ${
+        button(WHEEL_UP) || 'nothing'
+      }, down: ${button(WHEEL_DOWN) || 'nothing'}.`}
+    />
   );
 }
 
@@ -155,24 +112,17 @@ export function DukePad({ editable, kept }: { game: Game; editable: boolean; kep
   const left = strafes ? 'Strafe_Left' : 'Turn_Left';
   const right = strafes ? 'Strafe_Right' : 'Turn_Right';
   return (
-    <Box data-duke3d-pad style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-      <svg viewBox='0 0 320 124' width='100%' style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.45))' }}>
-        <Cap x={78} y={2} w={34} action='Forward' keys={keys('Move_Forward')} />
-        <Cap x={0} y={42} w={34} action='Fire' keys={keys('Fire')} />
-        <Cap x={40} y={42} w={34} action={strafes ? 'Left' : 'Turn L'} keys={keys(left)} />
-        <Cap x={78} y={42} w={34} action='Back' keys={keys('Move_Backward')} />
-        <Cap x={116} y={42} w={34} action={strafes ? 'Right' : 'Turn R'} keys={keys(right)} />
-        <Cap x={162} y={42} w={34} action='Jump' keys={keys('Jump')} />
-        <Cap x={0} y={82} w={60} action='Run' keys={keys('Run')} />
-        <Cap x={66} y={82} w={90} action='Open' keys={keys('Open')} />
-        <Cap x={162} y={82} w={34} action='Crouch' keys={keys('Crouch')} />
-        <Mouse x={222} y={4} buttons={binds.buttons} />
-      </svg>
-      {editable && (
-        <Text size='xs' c='gray.3' ta='center' data-duke3d-pad-hint>
-          The keys are changed in the game, in Options › Control Setup.
-        </Text>
-      )}
-    </Box>
+    <PadDrawing below={editable && <PadNote>The keys are changed in the game, in Options › Control Setup.</PadNote>}>
+      <Cap x={78} y={2} w={34} action='Forward' keys={keys('Move_Forward')} />
+      <Cap x={0} y={42} w={34} action='Fire' keys={keys('Fire')} />
+      <Cap x={40} y={42} w={34} action={strafes ? 'Left' : 'Turn L'} keys={keys(left)} />
+      <Cap x={78} y={42} w={34} action='Back' keys={keys('Move_Backward')} />
+      <Cap x={116} y={42} w={34} action={strafes ? 'Right' : 'Turn R'} keys={keys(right)} />
+      <Cap x={162} y={42} w={34} action='Jump' keys={keys('Jump')} />
+      <Cap x={0} y={82} w={60} action='Run' keys={keys('Run')} />
+      <Cap x={66} y={82} w={90} action='Open' keys={keys('Open')} />
+      <Cap x={162} y={82} w={34} action='Crouch' keys={keys('Crouch')} />
+      <Mouse x={222} y={4} buttons={binds.buttons} />
+    </PadDrawing>
   );
 }
