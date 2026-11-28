@@ -5,11 +5,11 @@
  * the host gives. The host is the relay's, the player seated longest; when they leave, the guests'
  * games end to the menu and the next host starts the hosted game again, which the others join.
  *
- * Everything goes as datagrams on `PORT`, each one message whose first byte says what it is: a
- * netcode frame on its channel (`FRAME`), the transport's own word (`CONTROL`, JSON), a late joiner's
- * snapshot of the running game (`SNAPSHOT`), or a part of a message longer than a datagram
- * (`PART`). The relay's link loses nothing and keeps the order, so nothing is acknowledged or sent
- * again, and a long message's parts come one after the other.
+ * Everything goes as messages on `PORT` (the games module's `RelayMessages`, a long one in parts),
+ * each one whose first byte says what it is: a netcode frame on its channel (`FRAME`), the
+ * transport's own word (`CONTROL`, JSON), or a late joiner's snapshot of the running game
+ * (`SNAPSHOT`). The relay's link loses nothing and keeps the order, so nothing is acknowledged or
+ * sent again.
  *
  * The netcode is called at the game's yield points, as it was from the browser's events: `step`
  * runs between ticks, reads what came and answers the transport's word there, and `poll`, the
@@ -19,7 +19,7 @@
  * (Multiplayer in its menus): a row joins one, as the page's Join does, and Leave Game leaves it.
  */
 import type { ServerInfo } from '@games/api';
-import type { EngineLobby, EngineNetwork } from '@games/engine';
+import { type EngineLobby, type EngineNetwork, relayMessage, RelayMessages } from '@games/engine';
 import { addressNumber, type RelayRoster } from '@games/net';
 
 /** The port the game's datagrams go to and from, Duke Nukem 3D's own. */
@@ -28,10 +28,6 @@ export const PORT = 23513;
 /** What a datagram is, by its first byte: a netcode frame is its channel, 0 to 2. */
 const CONTROL = 3;
 const SNAPSHOT = 4;
-const PART = 5;
-
-/** The longest message a datagram carries whole, less than a relayed frame's room. */
-const DATAGRAM = 60_000;
 
 /** How long a guest waits for the host's answer before asking to join again: the host's game may still be starting. */
 const ASK_MS = 1000;
@@ -92,14 +88,6 @@ export type NetModule = {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** `kind` and `body` as one message. */
-function message(kind: number, body: Uint8Array): Uint8Array {
-  const whole = new Uint8Array(1 + body.length);
-  whole[0] = kind;
-  whole.set(body, 1);
-  return whole;
-}
-
 /** The game types' names, as Join a Game shows them, by the drop-in's values. */
 const MODE_NAMES: Record<string, string> = {
   dukematch: 'DukeMatch',
@@ -130,8 +118,8 @@ export class DukeLink {
   /** The hosted game, for the host's game to start once (`launch`). */
   #launch?: Hosted;
   readonly #inbound: Inbound[] = [];
-  /** The parts of a long message from each address, until its last. */
-  readonly #parts = new Map<number, Uint8Array[]>();
+  /** The messages on the game's port, a long one in parts. */
+  readonly #messages: RelayMessages;
   /** What the host said of the snapshot that follows. */
   #snapshot?: Extract<Control, { t: 'snapshot' }>;
   /** The hosted game played in, from the start or as Join a Game joined it. */
@@ -150,7 +138,7 @@ export class DukeLink {
     private readonly name: string | undefined,
     private readonly log: (line: string) => void,
   ) {
-    network.open(PORT);
+    this.#messages = new RelayMessages(network, PORT);
     this.#server = hostedGames?.joined ?? server;
     hostedGames?.onJoined((joined, failed) => {
       if (joined) this.#server = joined;
@@ -197,7 +185,7 @@ export class DukeLink {
     if (!roster) return;
     this.#follow(roster, ready);
     this.#tellRoster(roster);
-    for (let datagram = this.network.recv(PORT); datagram; datagram = this.network.recv(PORT)) this.#heard(datagram.ip, datagram.data);
+    this.#messages.receive((address, message) => this.#heard(address, message));
     if (this.#role === 'guest' && !this.#joined && this.#host !== undefined && performance.now() - this.#asked >= ASK_MS) {
       this.#asked = performance.now();
       this.#tell(this.#host, { t: 'join', ...(this.name ? { name: this.name } : {}) });
@@ -221,13 +209,13 @@ export class DukeLink {
   /** `net_send`: a frame to the player at `slot`. */
   send(slot: number, channel: number, data: Uint8Array): void {
     const address = this.#addresses.get(slot);
-    if (address !== undefined) this.#post(address, message(channel, data));
+    if (address !== undefined) this.#messages.send(address, relayMessage(channel, data));
   }
 
   /** `net_broadcast`: a frame to every other player the netcode has, which is the host alone for a guest. */
   broadcast(channel: number, data: Uint8Array): void {
-    const whole = message(channel, data);
-    for (const address of this.#addresses.values()) this.#post(address, whole);
+    const whole = relayMessage(channel, data);
+    for (const address of this.#addresses.values()) this.#messages.send(address, whole);
   }
 
   /** `net_kick`: the host lets go of a guest the netcode has dropped, who joins again when they can. */
@@ -270,7 +258,7 @@ export class DukeLink {
     this.log(`net: snapshot of ${data.length} bytes to ${to.length} player(s)`);
     for (const address of to) {
       this.#tell(address, { t: 'snapshot', mask, plc, join, spawns });
-      this.#post(address, message(SNAPSHOT, data));
+      this.#messages.send(address, relayMessage(SNAPSHOT, data));
     }
   }
 
@@ -326,26 +314,8 @@ export class DukeLink {
     }
   }
 
-  /** A datagram came from `address`. */
+  /** A message came from `address`. */
   #heard(address: number, data: Uint8Array): void {
-    if (data.length === 0) return;
-    if (data[0] === PART) {
-      const parts = this.#parts.get(address) ?? [];
-      parts.push(data.slice(2));
-      if (data[1] === 0) {
-        this.#parts.set(address, parts);
-        return;
-      }
-      this.#parts.delete(address);
-      const whole = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
-      let at = 0;
-      for (const part of parts) {
-        whole.set(part, at);
-        at += part.length;
-      }
-      this.#heard(address, whole);
-      return;
-    }
     const kind = data[0];
     const body = data.subarray(1);
     if (kind === CONTROL) {
@@ -420,20 +390,7 @@ export class DukeLink {
   }
 
   #tell(address: number, control: Control): void {
-    this.#post(address, message(CONTROL, encoder.encode(JSON.stringify(control))));
-  }
-
-  /** Send `whole` to `address`: in parts when it is longer than a datagram carries. */
-  #post(address: number, whole: Uint8Array): void {
-    if (whole.length <= DATAGRAM) return this.network.send(PORT, address, PORT, whole);
-    for (let at = 0; at < whole.length; at += DATAGRAM) {
-      const part = whole.subarray(at, at + DATAGRAM);
-      const datagram = new Uint8Array(2 + part.length);
-      datagram[0] = PART;
-      datagram[1] = at + DATAGRAM >= whole.length ? 1 : 0;
-      datagram.set(part, 2);
-      this.network.send(PORT, address, PORT, datagram);
-    }
+    this.#messages.send(address, relayMessage(CONTROL, encoder.encode(JSON.stringify(control))));
   }
 
   /** A seated guest has lost their host: their netcode hears it, and their game goes back to its menu and leaves. */
@@ -459,7 +416,7 @@ export class DukeLink {
     this.#snapshot = undefined;
     this.#addresses.clear();
     this.#slots.clear();
-    this.#parts.clear();
+    this.#messages.forget();
     this.#inbound.length = 0;
   }
 
