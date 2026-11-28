@@ -1,10 +1,8 @@
-import type { OfferedGame } from './api.ts';
-
 /**
  * Where the game data is: a folder in the household's shared home, so everyone signed in plays the
  * same games and may add to them. Each folder in it with a `duke3d*.grp` is a game, as Duke Nukem
  * 3D's directory was: its GRP, and beside it whatever else the game reads, a user map, CON files or
- * demos. The games the module offers (`OFFERS`) are fetched here by `duke3d-fetch`; a GRP or a
+ * demos. The free games the module's drop-in offers are fetched here by `games-fetch`; a GRP or a
  * folder dropped on the Games page is uploaded here.
  */
 export const GAMES = '/groups/users/duke3d';
@@ -56,14 +54,3 @@ export const isShareware = (size: number): boolean => size === SHAREWARE;
 const rank = (title: string) => title === 'Duke Nukem 3D (shareware)' ? 0 : Object.values(EDITIONS).includes(title) ? 1 : 2;
 
 export const byRank = (a: { title: string; id: string }, b: { title: string; id: string }): number => rank(a.title) - rank(b.title) || a.id.localeCompare(b.id);
-
-/** The games the module offers, while their folders are not there: free ones, for something to play. */
-export const OFFERS: OfferedGame[] = [
-  {
-    id: 'shareware',
-    title: 'Duke Nukem 3D (shareware)',
-    state: 'offered',
-    about: "L.A. Meltdown, the first episode of 3D Realms' Duke Nukem 3D 1.3D, free to play and to give away free of charge.",
-    download: 5_906_712,
-  },
-];

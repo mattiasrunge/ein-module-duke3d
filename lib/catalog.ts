@@ -1,7 +1,8 @@
+import { offeredGames } from '@games/offers';
 import type { Command, NodeAttrs } from '@ein/client';
 import type { Game, InstalledGame } from './api.ts';
 import { coverOf } from './cover.ts';
-import { byRank, descriptionOf, GAMES, GRP_FILE, isShareware, MAP_FILE, OFFERS, titleOf } from './games.ts';
+import { byRank, descriptionOf, GAMES, GRP_FILE, isShareware, MAP_FILE, titleOf } from './games.ts';
 import { levelsOf } from './levels.ts';
 
 /** `bytes` as a person reads a size: `11 MB`. */
@@ -46,7 +47,7 @@ async function readGame(cmd: Command, name: string): Promise<InstalledGame | und
 }
 
 /**
- * The games in `GAMES`, the shareware episode first, then the free games the module offers whose
+ * The games in `GAMES`, the shareware episode first, then the free games the drop-in offers whose
  * folders are not there, as `duke3d-games` lists them. With `only`, a game's folder in `GAMES`, that
  * game alone, or none when it is no game: what someone who opened a share link to it reads, who may
  * not list `GAMES`.
@@ -62,5 +63,5 @@ export async function findGames(cmd: Command, only?: string): Promise<Game[]> {
   const children = await cmd.sys.vfs.children(cmd.access, GAMES).catch(() => []);
   const folders = children.filter((child) => child.node.type === 'directory' && !child.name.startsWith('.')).map((child) => child.name);
   const installed = (await Promise.all(folders.map((name) => readGame(cmd, name)))).filter((game) => game !== undefined).sort(byRank);
-  return [...installed, ...OFFERS.filter((offer) => !folders.includes(offer.id))];
+  return [...installed, ...await offeredGames(cmd, 'duke3d')];
 }
