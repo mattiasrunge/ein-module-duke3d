@@ -1,5 +1,3 @@
-import { shq } from '@ein/ui/lib';
-import { execCommand } from '@ein/ui/signals';
 import type { GameAdapter } from '@games/adapter';
 import type { Game } from '../lib/api.ts';
 import { startDuke } from './duke3d/engine.ts';
@@ -14,9 +12,6 @@ const KEPT = /^(save\d+\.esv|eduke32\.cfg|settings\.cfg)$/;
 export const adapter: GameAdapter<Game> = {
   module: 'duke3d',
   title: 'Duke Nukem 3D',
-  list: (path) => execCommand<Game[]>(path ? `duke3d-games ${shq(path)}` : 'duke3d-games'),
-  // A game is listed by its folder, so it can be shared by a link to it.
-  shares: true,
   async start({ game, ...options }) {
     if (game.state !== 'installed') throw new Error(`${game.title} is not here yet`);
     return await startDuke({ game, ...options });
