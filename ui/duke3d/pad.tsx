@@ -1,17 +1,13 @@
 import { Box, Text } from '@mantine/core';
-import { homePath } from '@ein/paths';
-import { fileUrl } from '@ein/ui/lib';
-import { currentUser } from '@ein/ui/signals';
-import type { Kept, Written } from '@games/adapter';
-import { useEffect, useSyncExternalStore } from 'react';
+import type { KeptFiles } from '@games/adapter';
 import type { Game } from '../../lib/api.ts';
 
 /**
  * The keyboard and the mouse Duke Nukem 3D is played with, drawn with the player's keys on them:
  * the keys they move, open, jump, crouch and run with, and what the mouse's buttons and wheel do.
  * The keys are the game's own, which the player changes in its menu, so the drawing only shows
- * them: they are read from the player's settings in their saves folder of the game, and again each
- * time the game writes them.
+ * them: they are read from the player's settings among their kept files of the game, which the games
+ * page reads again each time the game writes them.
  */
 
 /** The files the game keeps the player's settings in, in their saves folder of the game: the keys' binds, and the rest, the mouse's buttons among it. */
@@ -67,9 +63,6 @@ const actionOf = (name: string): string => ACTIONS[name] ?? name.replace(/_/g, '
 /** The player's keys and mouse: each function's keys, by its name, and each mouse button's function, by its number. */
 type Binds = { keys: Map<string, string[]>; buttons: string[] };
 
-/** The player's settings of a game: settings.cfg's text and eduke32.cfg's, `null` for the files they have none of yet. */
-type Config = { binds: string | null; setup: string | null };
-
 /**
  * The keys in settings.cfg's text, its `bind "W" "gamefunc_Move_Forward"` lines, a key's functions
  * parted by `;`, and the mouse buttons in eduke32.cfg's, its `MouseButton0 = "Fire"` lines.
@@ -88,55 +81,12 @@ function bindsOf(binds: string, setup: string): Binds {
  * The player's keys and mouse: those of their settings, or those a new player starts with where
  * their settings have none yet, as the first eduke32.cfg the game writes as it starts has no mouse.
  */
-function bindsFor(config: Config | undefined): Binds {
-  const read = bindsOf(config?.binds ?? '', config?.setup ?? '');
+function bindsFor(kept: KeptFiles): Binds {
+  const read = bindsOf(kept.text(BINDS) ?? '', kept.text(SETUP) ?? '');
   return {
     keys: read.keys.size > 0 ? read.keys : new Map(Object.entries(DEFAULT_KEYS)),
     buttons: read.buttons.length > 0 ? read.buttons : [...DEFAULT_BUTTONS],
   };
-}
-
-/** Each game's settings, by the game's id. */
-const configs = new Map<string, Config>();
-const loading = new Set<string>();
-const listeners = new Set<() => void>();
-
-const setConfig = (id: string, config: Partial<Config>) => {
-  configs.set(id, { binds: null, setup: null, ...configs.get(id), ...config });
-  listeners.forEach((listener) => listener());
-};
-
-const text = (file: { data: Uint8Array } | undefined) => file && new TextDecoder().decode(file.data);
-
-/** Read the player's settings of `game` from their saves folder of it (the games module's `~/.duke3d/<game>`), once a page. */
-function loadConfig(game: Game) {
-  const username = currentUser.value?.username;
-  if (!username || configs.has(game.id) || loading.has(game.id)) return;
-  loading.add(game.id);
-  const read = (name: string) =>
-    fetch(fileUrl(`${homePath(username)}/.duke3d/${game.id}/${name}`)).then(async (response) => response.ok ? await response.text() : null, () => null);
-  Promise.all([read(BINDS), read(SETUP)])
-    .then(([binds, setup]) => setConfig(game.id, { binds, setup }))
-    .finally(() => loading.delete(game.id));
-}
-
-/** The game started with the player's files `kept`: their settings among them, or none. */
-export function heardKept(game: Game, kept: Kept[]) {
-  const named = (name: string) => text(kept.find((file) => file.name === name)) ?? null;
-  setConfig(game.id, { binds: named(BINDS), setup: named(SETUP) });
-}
-
-/** The game wrote `written`: their settings among them, the keys the player changed in its menu. */
-export function heardWritten(game: Game, written: Written) {
-  const binds = text(written.files.find((file) => file.name === BINDS));
-  const setup = text(written.files.find((file) => file.name === SETUP));
-  if (binds !== undefined || setup !== undefined) setConfig(game.id, { ...(binds !== undefined ? { binds } : {}), ...(setup !== undefined ? { setup } : {}) });
-}
-
-/** The player's settings of `game`, rendering again as the game writes them; undefined while they are read. */
-function useConfig(game: Game): Config | undefined {
-  useEffect(() => loadConfig(game), [game]);
-  return useSyncExternalStore((listener) => (listeners.add(listener), () => listeners.delete(listener)), () => configs.get(game.id));
 }
 
 /** How usual a key is for an action, the most usual first: a letter, Space or a modifier, then another character's key (`,` strafes), an arrow, the rest (the keypad's). */
@@ -254,8 +204,8 @@ function Mouse({ x, y, buttons }: { x: number; y: number; buttons: string[] }) {
  * otherwise, as Duke's arrows do. An `editable` one, in the Keys dialog, says under it where in the
  * game's menu they are changed.
  */
-export function DukePad({ editable, game }: { game: Game; editable: boolean }) {
-  const binds = bindsFor(useConfig(game));
+export function DukePad({ editable, kept }: { game: Game; editable: boolean; kept: KeptFiles }) {
+  const binds = bindsFor(kept);
   const keys = (name: string) => keysOf(binds, name);
   const strafes = /^[A-Z]$/.test(keys('Strafe_Left')[0] ?? '');
   const left = strafes ? 'Strafe_Left' : 'Turn_Left';
