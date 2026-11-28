@@ -89,7 +89,7 @@ letters, as WASD's are, and the ones you turn with when they are not.
 
 On a phone or a tablet the game is shown full screen, turned on its side, with
 its controls on either side of it. On the left a pad walks forward and back and
-steps aside, and moves through the menus too; **Menu** over it is Escape and
+turns, and moves through the menus too; **Menu** over it is Escape and
 **OK** Enter, which chooses in the menus and uses the item held in the game. On
 the right are **Fire**, the largest, **Open**, **Jump**, **Crouch**, **Run**,
 held as Shift is, and **Weapon**, the next one. A finger dragged over the game

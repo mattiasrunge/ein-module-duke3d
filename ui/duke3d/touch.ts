@@ -4,7 +4,7 @@ import { type Binds, bindsFor, defaultKeysOf, keysOf } from './binds.ts';
 import { codeOf } from './keys.ts';
 
 /**
- * Duke Nukem 3D on a touch screen, beside the game: on the left a d-pad that walks and strafes and
+ * Duke Nukem 3D on a touch screen, beside the game: on the left a d-pad that walks and turns and
  * moves through the menus, with Menu and OK over it; on the right Fire, the largest and lowest, with
  * Open, Jump, Crouch, Run and the next weapon around it; and a finger dragged over the game turns
  * and aims, as the mouse does. Each button presses the player's own key for what it does, read from
@@ -44,8 +44,8 @@ function keyFor(binds: Binds, name: string, prefer: string[] = []): string {
 
 /**
  * The controls for the games page (`GameAdapter.touch`), each by an id of its own so a game's layout
- * can change it. Forward and back are pressed on a key the menus also read as up and down where the
- * player has one, as a new player has the keypad's; Menu and OK are Escape and Enter, which no
+ * can change it. The d-pad walks and turns on keys the menus also read as its ways where the
+ * player has them, as a new player has the keypad's and the arrows; Menu and OK are Escape and Enter, which no
  * setting moves.
  */
 export const touch: GameTouch<Game> = {
@@ -72,8 +72,8 @@ export const touch: GameTouch<Game> = {
         keys: {
           up: keyFor(binds, 'Move_Forward', MENU_KEYS.up),
           down: keyFor(binds, 'Move_Backward', MENU_KEYS.down),
-          left: keyFor(binds, 'Strafe_Left', MENU_KEYS.left),
-          right: keyFor(binds, 'Strafe_Right', MENU_KEYS.right),
+          left: keyFor(binds, 'Turn_Left', MENU_KEYS.left),
+          right: keyFor(binds, 'Turn_Right', MENU_KEYS.right),
         },
       },
       pill('menu', 27, 'Escape', 'Menu'),
