@@ -132,10 +132,18 @@ index 47fbadf..1e9286c 100644
      {
          shaderProgramID = glCreateProgram();
 diff --git a/source/build/src/mdsprite.cpp b/source/build/src/mdsprite.cpp
-index 0c93d5d..da287f3 100644
+index 0c93d5d..2341435 100644
 --- a/source/build/src/mdsprite.cpp
 +++ b/source/build/src/mdsprite.cpp
-@@ -2072,7 +2072,10 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+@@ -16,6 +16,7 @@
+ //#include "compat.h"
+ //#include "glad/glad.h"
+ #include "glbuild.h"
++#include "glbuild_ein.h"
+ //#include "palette.h"
+ //#include "pragmas.h"
+ //#include "vfs.h"
+@@ -2072,7 +2073,10 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
      g = 32.f/(fxdimen*gxyaspect);
      m0.y *= f; m1.y *= f; a0.y = (((float)(tspr->x+spriteext[tspr->owner].mdposition_offset.x-globalposx))*  (1.f/1024.f) + a0.y)*f;
      m0.x *=-f; m1.x *=-f; a0.x = ((k1     -fglobalposy) * -(1.f/1024.f) + a0.x)*-f;
@@ -147,6 +155,55 @@ index 0c93d5d..da287f3 100644
  
      md3_vox_calcmat_common(tspr, &a0, f, mat);
  
+@@ -2182,6 +2186,15 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+     polymost_usePaletteIndexing(false);
+     polymost_setTexturePosSize({ 0.f, 0.f, 1.f, 1.f });
+ 
++#ifdef GLBUILD_EIN
++    // A shadow is one silhouette of the flattened model, blurred (glbuild_ein.cpp), over the
++    // floor its vertices cover.
++    bool const shadowMask = (tsprflags & TSPR_FLAGS_MDHACK) != 0;
++    vec2f_t shadowMin = { 1e30f, 1e30f }, shadowMax = { -1e30f, -1e30f };
++    if (shadowMask)
++        glbuild_ein_shadowBegin();
++#endif
++
+     for (surfi=0; surfi<m->head.numsurfs; surfi++)
+     {
+         //PLAG : sorting stuff
+@@ -2267,6 +2280,15 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+         }
+ #endif
+ 
++#ifdef GLBUILD_EIN
++        if (shadowMask)
++            for (i=s->numverts-1; i>=0; i--)
++            {
++                shadowMin = { min(shadowMin.x, vertlist[i].x), min(shadowMin.y, vertlist[i].z) };
++                shadowMax = { max(shadowMax.x, vertlist[i].x), max(shadowMax.y, vertlist[i].z) };
++            }
++#endif
++
+         glMatrixMode(GL_MODELVIEW); //Let OpenGL (and perhaps hardware :) handle the matrix rotation
+         mat[3] = mat[7] = mat[11] = 0.f; mat[15] = 1.f; glLoadMatrixf(mat);
+         // PLAG: End
+@@ -2464,6 +2486,16 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+     }
+     //------------
+ 
++#ifdef GLBUILD_EIN
++    if (shadowMask)
++    {
++        mat[3] = mat[7] = mat[11] = 0.f; mat[15] = 1.f;
++        if (shadowMin.x > shadowMax.x)
++            shadowMin = shadowMax = { 0.f, 0.f };
++        glbuild_ein_shadowEnd(mat, shadowMin.x, shadowMin.y, shadowMax.x, shadowMax.y);
++    }
++#endif
++
+     // if (m->usesalpha) glDisable(GL_ALPHA_TEST);
+ 
+     buildgl_setDisabled(GL_CULL_FACE);
 diff --git a/source/build/src/polymost.cpp b/source/build/src/polymost.cpp
 index c2f8df6..25eb88b 100644
 --- a/source/build/src/polymost.cpp

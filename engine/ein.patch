@@ -1178,10 +1178,10 @@ index 42897b8..4791123 100644
      zlibcompflags = getbits(16); //Actually 2 fields: 8:compmethflags, 8:addflagscheck
      do
 diff --git a/source/build/src/mdsprite.cpp b/source/build/src/mdsprite.cpp
-index da287f3..24f6a67 100644
+index 2341435..f90cae9 100644
 --- a/source/build/src/mdsprite.cpp
 +++ b/source/build/src/mdsprite.cpp
-@@ -728,11 +728,13 @@ int32_t mdloadskin(md2model_t *m, int32_t number, int32_t pal, int32_t surf)
+@@ -729,11 +729,13 @@ int32_t mdloadskin(md2model_t *m, int32_t number, int32_t pal, int32_t surf)
  
          // mdloadskin doesn't duplicate npow2 texture pixels
  

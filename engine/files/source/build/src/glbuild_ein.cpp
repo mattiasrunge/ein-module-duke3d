@@ -46,6 +46,7 @@
 #ifdef GLBUILD_EIN
 
 #include <emscripten.h>
+#include <emscripten/html5.h>
 
 #include "compat.h"
 #include "glad/glad.h"
@@ -63,6 +64,7 @@ void emscripten_glActiveTexture(GLenum);
 void emscripten_glAttachShader(GLuint, GLuint);
 void emscripten_glBindAttribLocation(GLuint, GLuint, const GLchar *);
 void emscripten_glBindBuffer(GLenum, GLuint);
+void emscripten_glBindFramebuffer(GLenum, GLuint);
 void emscripten_glBindSampler(GLuint, GLuint);
 void emscripten_glBindTexture(GLenum, GLuint);
 void emscripten_glBindVertexArray(GLuint);
@@ -75,6 +77,7 @@ void emscripten_glClearColor(GLfloat, GLfloat, GLfloat, GLfloat);
 void emscripten_glColorMask(GLboolean, GLboolean, GLboolean, GLboolean);
 void emscripten_glCompileShader(GLuint);
 void emscripten_glCompressedTexImage2D(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void *);
+GLenum emscripten_glCheckFramebufferStatus(GLenum);
 GLuint emscripten_glCreateProgram(void);
 GLuint emscripten_glCreateShader(GLenum);
 void emscripten_glCullFace(GLenum);
@@ -93,8 +96,11 @@ void emscripten_glEnable(GLenum);
 void emscripten_glEnableVertexAttribArray(GLuint);
 void emscripten_glFinish(void);
 void emscripten_glFlush(void);
+void emscripten_glFramebufferTexture2D(GLenum, GLenum, GLenum, GLuint, GLint);
 void emscripten_glFrontFace(GLenum);
 void emscripten_glGenBuffers(GLsizei, GLuint *);
+void emscripten_glGenFramebuffers(GLsizei, GLuint *);
+void emscripten_glGenTextures(GLsizei, GLuint *);
 void emscripten_glGenVertexArrays(GLsizei, GLuint *);
 GLint emscripten_glGetAttribLocation(GLuint, const GLchar *);
 void emscripten_glGetFloatv(GLenum, GLfloat *);
@@ -132,9 +138,9 @@ void emscripten_glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei,
 void emscripten_glViewport(GLint, GLint, GLsizei, GLsizei);
 }
 
-// Warnings go to the console directly: nothing here may reach a function the game's
-// ASYNCIFY build would have to unwind through.
-EM_JS(void, glein_warn, (const char *what), { console.warn('[gl] ' + UTF8ToString(what)); });
+// Warnings go to the game's printed lines, as Emscripten's err() has them, directly: nothing here
+// may reach a function the game's ASYNCIFY build would have to unwind through.
+EM_JS(void, glein_warn, (const char *what), { err('[gl] ' + UTF8ToString(what)); });
 
 #define GLEIN_WARN_ONCE(text) do { static bool warned_; if (!warned_) { warned_ = true; glein_warn(text); } } while (0)
 
@@ -488,6 +494,27 @@ void glbuild_ein_flush(void)
     glein_flushBatch();
 }
 
+static int glein_shadowMode;
+
+// The program a draw uses: the renderer's, or the layer's built-in one while none is bound and
+// while a model's shadow marks its mask.
+static FORCE_INLINE GLuint glein_drawProgram(void)
+{
+    return (glein_appProgram && !glein_shadowMode) ? glein_appProgram : glein_builtinProgram;
+}
+
+// While a model's shadow marks its mask (glbuild_ein_shadowBegin), each of its draws overwrites the
+// mask's pixels whatever the renderer asked: no blending, depth or stencil test, culling or scissor.
+static void glein_maskRaster(glein_raster &w)
+{
+    if (!glein_shadowMode)
+        return;
+    w.caps &= ~(CAP_BLEND | CAP_CULL_FACE | CAP_DEPTH_TEST | CAP_SCISSOR_TEST | CAP_STENCIL_TEST | CAP_POLYGON_OFFSET_FILL);
+    w.depthMask = GL_FALSE;
+    for (auto &m : w.colorMask)
+        m = GL_TRUE;
+}
+
 // The raster state and texture parameters the renderers asked for, in WebGL; what is
 // batched is drawn first if any of it changes.
 static void glein_syncRaster(void)
@@ -496,7 +523,8 @@ static void glein_syncRaster(void)
     {
         glein_rasterDirty = false;
 
-        glein_raster &w = glein_want, &h = glein_have;
+        glein_raster w = glein_want, &h = glein_have;
+        glein_maskRaster(w);
 
         if (Bmemcmp(&w, &h, sizeof(glein_raster)))
         {
@@ -623,9 +651,11 @@ static void glein_snapshot(glein_program const *p, glein_ffstate &s)
     }
 
     if (p->loc[U_TEXTURING] >= 0)
-        s.texturing = glein_texture2D[0];
+        s.texturing = glein_texture2D[0] && !glein_shadowMode;
     if (p->loc[U_FOG] >= 0)
-        s.fog = glein_fogOn;
+        s.fog = glein_fogOn && !glein_shadowMode;
+    if (glein_shadowMode)
+        s.alphaRef = -1.f;
 
     if (p->texcoord34)
     {
@@ -700,7 +730,7 @@ static int glein_expandedCount(GLenum mode, int n)
 // Adds `n` vertices drawn as `mode` with the current program to the batch.
 static void glein_submit(GLenum mode, glein_vert const *v, int n)
 {
-    GLuint const program = glein_appProgram ? glein_appProgram : glein_builtinProgram;
+    GLuint const program = glein_drawProgram();
     glein_program *const p = glein_getProgram(program);
     GLenum const prim = glein_primitive(mode);
 
@@ -901,7 +931,7 @@ static void glein_drawDirect(GLenum mode, GLint first, GLsizei count, GLenum ind
     glein_flushBatch();
     glein_syncRaster();
 
-    GLuint const program = glein_appProgram ? glein_appProgram : glein_builtinProgram;
+    GLuint const program = glein_drawProgram();
     glein_program *const p = glein_getProgram(program);
     glein_syncUniforms(p, program);
     glein_ffstate state;
@@ -1051,7 +1081,7 @@ static void glein_draw(GLenum mode, GLint first, GLsizei count, GLenum indexType
     if (count <= 0)
         return;
 
-    glein_program *const p = glein_getProgram(glein_appProgram ? glein_appProgram : glein_builtinProgram);
+    glein_program *const p = glein_getProgram(glein_drawProgram());
     if (!p)
         return;
 
@@ -1113,7 +1143,7 @@ static void APIENTRY glein_Begin(GLenum mode)
 
 static void APIENTRY glein_End(void)
 {
-    glein_program *const p = glein_getProgram(glein_appProgram ? glein_appProgram : glein_builtinProgram);
+    glein_program *const p = glein_getProgram(glein_drawProgram());
     if (!p || !p->ff || glein_immediate.empty())
         return;
 
@@ -1994,6 +2024,311 @@ static void APIENTRY glein_GetIntegerv(GLenum pname, GLint *data)
         case GL_VIEWPORT: Bmemcpy(data, glein_want.viewport, sizeof(glein_want.viewport)); return;
         default: emscripten_glGetIntegerv(pname, data); return;
     }
+}
+
+////////// model shadows //////////
+
+// A model's shadow (mdsprite.cpp, TSPR_FLAGS_MDHACK) is the model flattened onto the floor, whose
+// triangles lie over one another. Drawn as they are, each layer darkens the floor again, so the
+// shadow shows the model's parts. Here the model's draws instead overwrite a mask the size of the
+// drawing buffer, with the colour and opacity the renderer gives the shadow; the mask is blurred,
+// and a quad on the shadow's plane, depth-tested as the shadow was, darkens the frame with it once.
+
+static GLuint glein_shadowFbo, glein_shadowTex[2], glein_shadowVao, glein_blurProgram, glein_compositeProgram;
+static GLint glein_shadowWidth, glein_shadowHeight;
+static GLint glein_blurStep, glein_blurSize, glein_blurPremultiply, glein_compositeMvp, glein_compositeSize;
+
+enum { GLEIN_SHADOW_UNIT = 15 };
+
+static char const glein_screenVert[] =
+    "#version 300 es\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);\n"
+    "    gl_Position = vec4(p, 0.0, 1.0);\n"
+    "}\n";
+
+// Nine taps of a Gaussian along u_step; the first pass premultiplies the mask's colour by its opacity.
+static char const glein_blurFrag[] =
+    "#version 300 es\n"
+    "precision highp float;\n"
+    "uniform sampler2D u_mask;\n"
+    "uniform vec2 u_step;\n"
+    "uniform vec2 u_size;\n"
+    "uniform float u_premultiply;\n"
+    "out vec4 o_color;\n"
+    "const float c_weight[5] = float[5](0.2270270270, 0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162);\n"
+    "void main()\n"
+    "{\n"
+    "    vec4 sum = vec4(0.0);\n"
+    "    for (int i = -4; i <= 4; i++)\n"
+    "    {\n"
+    "        vec4 s = texture(u_mask, (gl_FragCoord.xy + u_step * float(i)) / u_size);\n"
+    "        s.rgb *= mix(1.0, s.a, u_premultiply);\n"
+    "        sum += s * c_weight[i < 0 ? -i : i];\n"
+    "    }\n"
+    "    o_color = sum;\n"
+    "}\n";
+
+static char const glein_compositeVert[] =
+    "#version 300 es\n"
+    "in vec4 a_vertex;\n"
+    "uniform mat4 u_mvp;\n"
+    "void main()\n"
+    "{\n"
+    "    gl_Position = u_mvp * a_vertex;\n"
+    "}\n";
+
+// The shadow two and a half times as opaque as the renderer gives it, at most fully.
+static char const glein_compositeFrag[] =
+    "#version 300 es\n"
+    "precision highp float;\n"
+    "uniform sampler2D u_mask;\n"
+    "uniform vec2 u_size;\n"
+    "out vec4 o_color;\n"
+    "void main()\n"
+    "{\n"
+    "    vec4 s = texture(u_mask, gl_FragCoord.xy / u_size);\n"
+    "    o_color = s * min(2.5, 1.0 / max(s.a, 1e-4));\n"
+    "}\n";
+
+static GLuint glein_compile(GLenum type, char const *source);
+
+static GLuint glein_link(char const *vert, char const *frag)
+{
+    GLuint const program = emscripten_glCreateProgram();
+    GLuint const v = glein_compile(GL_VERTEX_SHADER, vert);
+    GLuint const f = glein_compile(GL_FRAGMENT_SHADER, frag);
+    emscripten_glAttachShader(program, v);
+    emscripten_glAttachShader(program, f);
+    emscripten_glBindAttribLocation(program, A_VERTEX, "a_vertex");
+    emscripten_glLinkProgram(program);
+    emscripten_glDeleteShader(v);
+    emscripten_glDeleteShader(f);
+
+    GLint linked = 0;
+    emscripten_glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (!linked)
+    {
+        char log[1024];
+        emscripten_glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+        log[sizeof(log) - 1] = 0;
+        glein_warn(log);
+        emscripten_glDeleteProgram(program);
+        return 0;
+    }
+
+    glein_useRealProgram(program);
+    emscripten_glUniform1i(emscripten_glGetUniformLocation(program, "u_mask"), GLEIN_SHADOW_UNIT);
+    return program;
+}
+
+// The mask's framebuffer and textures at the drawing buffer's size; false if WebGL has none.
+static bool glein_shadowReady(void)
+{
+    if (!glein_shadowFbo)
+    {
+        emscripten_glGenFramebuffers(1, &glein_shadowFbo);
+        emscripten_glGenTextures(2, glein_shadowTex);
+        emscripten_glGenVertexArrays(1, &glein_shadowVao);
+
+        glein_blurProgram = glein_link(glein_screenVert, glein_blurFrag);
+        glein_compositeProgram = glein_link(glein_compositeVert, glein_compositeFrag);
+        if (glein_blurProgram)
+        {
+            glein_blurStep = emscripten_glGetUniformLocation(glein_blurProgram, "u_step");
+            glein_blurSize = emscripten_glGetUniformLocation(glein_blurProgram, "u_size");
+            glein_blurPremultiply = emscripten_glGetUniformLocation(glein_blurProgram, "u_premultiply");
+        }
+        if (glein_compositeProgram)
+        {
+            glein_compositeMvp = emscripten_glGetUniformLocation(glein_compositeProgram, "u_mvp");
+            glein_compositeSize = emscripten_glGetUniformLocation(glein_compositeProgram, "u_size");
+        }
+    }
+
+    if (!glein_blurProgram || !glein_compositeProgram)
+        return false;
+
+    int width = 0, height = 0;
+    emscripten_webgl_get_drawing_buffer_size(emscripten_webgl_get_current_context(), &width, &height);
+    if (width <= 0 || height <= 0)
+        return false;
+
+    if (width != glein_shadowWidth || height != glein_shadowHeight)
+    {
+        glein_activeRealUnit(GLEIN_SHADOW_UNIT);
+        emscripten_glBindSampler(GLEIN_SHADOW_UNIT, 0);
+        for (GLuint const tex : glein_shadowTex)
+        {
+            emscripten_glBindTexture(GL_TEXTURE_2D, tex);
+            emscripten_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            emscripten_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            emscripten_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            emscripten_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            emscripten_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        glein_shadowWidth = width;
+        glein_shadowHeight = height;
+    }
+
+    emscripten_glBindFramebuffer(GL_FRAMEBUFFER, glein_shadowFbo);
+    emscripten_glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glein_shadowTex[0], 0);
+    if (emscripten_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+    {
+        emscripten_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return false;
+    }
+    return true;
+}
+
+// Puts every field of `r` in WebGL, whatever WebGL has: after the shadow's own passes.
+static void glein_applyRaster(glein_raster const &r)
+{
+    static GLenum const caps[] = { GL_BLEND, GL_CULL_FACE, GL_DEPTH_TEST, GL_SCISSOR_TEST, GL_STENCIL_TEST, GL_POLYGON_OFFSET_FILL };
+    for (int i = 0; i < ARRAY_SSIZE(caps); i++)
+        (r.caps & (1u << i)) ? emscripten_glEnable(caps[i]) : emscripten_glDisable(caps[i]);
+    emscripten_glBlendFuncSeparate(r.blend[0], r.blend[1], r.blend[2], r.blend[3]);
+    emscripten_glBlendEquationSeparate(r.blendEquation[0], r.blendEquation[1]);
+    emscripten_glDepthMask(r.depthMask);
+    emscripten_glColorMask(r.colorMask[0], r.colorMask[1], r.colorMask[2], r.colorMask[3]);
+    emscripten_glScissor(r.scissor[0], r.scissor[1], r.scissor[2], r.scissor[3]);
+    emscripten_glViewport(r.viewport[0], r.viewport[1], r.viewport[2], r.viewport[3]);
+    emscripten_glClearColor(r.clearColor[0], r.clearColor[1], r.clearColor[2], r.clearColor[3]);
+}
+
+void glbuild_ein_shadowBegin(void)
+{
+    glein_syncRaster();
+    glein_flushBatch();
+
+    if (!glein_shadowReady())
+        return;
+
+    emscripten_glDisable(GL_SCISSOR_TEST);
+    emscripten_glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    emscripten_glClearColor(0.f, 0.f, 0.f, 0.f);
+    emscripten_glClear(GL_COLOR_BUFFER_BIT);
+    glein_applyRaster(glein_have);
+
+    glein_shadowMode = 1;
+    glein_rasterDirty = true;
+}
+
+// m = a * b, column-major.
+static void glein_product(float *m, float const *a, float const *b)
+{
+    for (int c = 0; c < 4; c++)
+        for (int r = 0; r < 4; r++)
+            m[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+}
+
+void glbuild_ein_shadowEnd(float const *modelview, float x0, float z0, float x1, float z1)
+{
+    if (!glein_shadowMode)
+        return;
+
+    glein_flushBatch();
+    glein_shadowMode = 0;
+    glein_rasterDirty = true;
+
+    // The blur's sigma is about a tenth of the shadow's size (`reach` 0.12 of it, the taps half a
+    // reach apart); it reaches two `reach` beyond the outline, and the quad as far.
+    float const extent = max(x1 - x0, z1 - z0), reach = 0.12f * extent;
+    x0 -= 2.f * reach, z0 -= 2.f * reach, x1 += 2.f * reach, z1 += 2.f * reach;
+    float const quad[4][4] = { { x0, 0.f, z0, 1.f }, { x1, 0.f, z0, 1.f }, { x1, 0.f, z1, 1.f }, { x0, 0.f, z1, 1.f } };
+
+    float mvp[16];
+    glein_product(mvp, glein_projection.m[glein_projection.top], modelview);
+
+    // the quad's box in the drawing buffer, and the blur's reach in its pixels
+    GLint const *const vp = glein_want.viewport;
+    float bx0 = 1e30f, by0 = 1e30f, bx1 = -1e30f, by1 = -1e30f;
+    bool behind = false;
+    for (auto const &v : quad)
+    {
+        float clip[4];
+        for (int r = 0; r < 4; r++)
+            clip[r] = mvp[r] * v[0] + mvp[4 + r] * v[1] + mvp[8 + r] * v[2] + mvp[12 + r] * v[3];
+        if (clip[3] <= 1e-6f)
+        {
+            behind = true;
+            break;
+        }
+        float const x = vp[0] + (clip[0] / clip[3] * .5f + .5f) * vp[2], y = vp[1] + (clip[1] / clip[3] * .5f + .5f) * vp[3];
+        bx0 = min(bx0, x), by0 = min(by0, y), bx1 = max(bx1, x), by1 = max(by1, y);
+    }
+    float radius = behind ? 16.f : max(bx1 - bx0, by1 - by0) * reach / max(x1 - x0, z1 - z0);
+    radius = min(max(radius, 1.f), 48.f);
+    if (behind)
+        bx0 = vp[0], by0 = vp[1], bx1 = vp[0] + vp[2], by1 = vp[1] + vp[3];
+
+    GLint const rx0 = max(0, (GLint)floorf(bx0 - 2.f * radius)), ry0 = max(0, (GLint)floorf(by0 - 2.f * radius));
+    GLint const rx1 = min(glein_shadowWidth, (GLint)ceilf(bx1 + 2.f * radius)), ry1 = min(glein_shadowHeight, (GLint)ceilf(by1 + 2.f * radius));
+
+    if (rx0 < rx1 && ry0 < ry1)
+    {
+        emscripten_glDisable(GL_BLEND);
+        emscripten_glDisable(GL_DEPTH_TEST);
+        emscripten_glDisable(GL_STENCIL_TEST);
+        emscripten_glDisable(GL_CULL_FACE);
+        emscripten_glDisable(GL_POLYGON_OFFSET_FILL);
+        emscripten_glEnable(GL_SCISSOR_TEST);
+        emscripten_glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        emscripten_glDepthMask(GL_FALSE);
+        emscripten_glViewport(0, 0, glein_shadowWidth, glein_shadowHeight);
+
+        glein_activeRealUnit(GLEIN_SHADOW_UNIT);
+        emscripten_glBindSampler(GLEIN_SHADOW_UNIT, 0);
+        glein_useRealProgram(glein_blurProgram);
+        glein_bindVao(glein_shadowVao);
+        emscripten_glUniform2f(glein_blurSize, (float)glein_shadowWidth, (float)glein_shadowHeight);
+
+        // across, from the mask into the second texture, over the rows the second pass reads
+        emscripten_glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glein_shadowTex[1], 0);
+        emscripten_glBindTexture(GL_TEXTURE_2D, glein_shadowTex[0]);
+        GLint const ey0 = max(0, ry0 - (GLint)ceilf(2.f * radius)), ey1 = min(glein_shadowHeight, ry1 + (GLint)ceilf(2.f * radius));
+        emscripten_glScissor(rx0, ey0, rx1 - rx0, ey1 - ey0);
+        emscripten_glUniform2f(glein_blurStep, radius / 2.f, 0.f);
+        emscripten_glUniform1f(glein_blurPremultiply, 1.f);
+        emscripten_glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        // down, back into the mask
+        emscripten_glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glein_shadowTex[0], 0);
+        emscripten_glBindTexture(GL_TEXTURE_2D, glein_shadowTex[1]);
+        emscripten_glScissor(rx0, ry0, rx1 - rx0, ry1 - ry0);
+        emscripten_glUniform2f(glein_blurStep, 0.f, radius / 2.f);
+        emscripten_glUniform1f(glein_blurPremultiply, 0.f);
+        emscripten_glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        // the frame, darkened through the quad: the renderer's depth and stencil test, no culling,
+        // premultiplied blending, no depth written
+        emscripten_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glein_applyRaster(glein_want);
+        emscripten_glDisable(GL_CULL_FACE);
+        emscripten_glEnable(GL_BLEND);
+        emscripten_glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        emscripten_glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+        emscripten_glDepthMask(GL_FALSE);
+
+        emscripten_glBindTexture(GL_TEXTURE_2D, glein_shadowTex[0]);
+        glein_useRealProgram(glein_compositeProgram);
+        emscripten_glUniformMatrix4fv(glein_compositeMvp, 1, GL_FALSE, mvp);
+        emscripten_glUniform2f(glein_compositeSize, (float)glein_shadowWidth, (float)glein_shadowHeight);
+
+        float tris[6][4];
+        int const corner[6] = { 0, 1, 2, 0, 2, 3 };
+        for (int i = 0; i < 6; i++)
+            Bmemcpy(tris[i], quad[corner[i]], sizeof(tris[i]));
+        uint32_t const at = glein_upload(GL_ARRAY_BUFFER, glein_directRing, glein_directPos, glein_directSize, tris, sizeof(tris));
+        emscripten_glVertexAttribPointer(A_VERTEX, 4, GL_FLOAT, GL_FALSE, 0, (void *)(uintptr_t)at);
+        emscripten_glEnableVertexAttribArray(A_VERTEX);
+        emscripten_glDrawArrays(GL_TRIANGLES, 0, 6);
+        emscripten_glDisableVertexAttribArray(A_VERTEX);
+    }
+
+    emscripten_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glein_applyRaster(glein_have);
 }
 
 ////////// the built-in program //////////

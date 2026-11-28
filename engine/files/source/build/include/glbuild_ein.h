@@ -25,6 +25,12 @@ void glbuild_ein_init(void);
 // Draws what is batched: before the frame is shown.
 void glbuild_ein_flush(void);
 
+// A model's shadow as one silhouette: between the two calls the model's draws mark a mask instead of
+// the frame; the end blurs it and darkens the frame with it through the quad from (x0, z0) to
+// (x1, z1) on the plane y = 0 of `modelview`, the model's own.
+void glbuild_ein_shadowBegin(void);
+void glbuild_ein_shadowEnd(float const *modelview, float x0, float z0, float x1, float z1);
+
 // r_glbatch: whether consecutive draws with the same state are merged into one.
 extern int32_t glbuild_ein_batch;
 
