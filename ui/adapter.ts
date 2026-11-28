@@ -5,6 +5,7 @@ import type { Game } from '../lib/api.ts';
 import { startDuke } from './duke3d/engine.ts';
 import { PacksDialog } from './duke3d/packs.tsx';
 import { DukePad } from './duke3d/pad.tsx';
+import { touch } from './duke3d/touch.ts';
 
 /** The files a player keeps of a game, in their saves folder of it: its saves (`save0000.esv` on), and its settings, `eduke32.cfg` and `settings.cfg`, the keys' binds among them. */
 const KEPT = /^(save\d+\.esv|eduke32\.cfg|settings\.cfg)$/;
@@ -30,6 +31,8 @@ export const adapter: GameAdapter<Game> = {
       { key: 'F1', icon: 'help', label: 'Help' },
     ],
   },
+  // On a touch screen, a d-pad and buttons beside the game, and a finger dragged over it looks.
+  touch,
   // The add-on packs to fetch, which every game loads.
   dialogs: [{ label: 'Packs', icon: 'package', has: (game) => game.state === 'installed', Dialog: PacksDialog }],
   pointer: true,

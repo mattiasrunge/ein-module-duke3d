@@ -115,6 +115,72 @@ export function scancode(code: string): number | undefined {
   return SCANCODES[code];
 }
 
+/**
+ * EDuke32's names for the keys, as its settings bind them (`bind "LCtrl" …`), in lower case, by the
+ * browser's physical key for each: every key but a letter, a digit, a function key and the keypad's
+ * digits, which `codeOf` names by a rule.
+ */
+const NAMES: Record<string, string> = {
+  escape: 'Escape',
+  '-': 'Minus',
+  '=': 'Equal',
+  bakspc: 'Backspace',
+  tab: 'Tab',
+  '[': 'BracketLeft',
+  ']': 'BracketRight',
+  enter: 'Enter',
+  lctrl: 'ControlLeft',
+  ';': 'Semicolon',
+  "'": 'Quote',
+  '`': 'Backquote',
+  lshift: 'ShiftLeft',
+  backslash: 'Backslash',
+  ',': 'Comma',
+  '.': 'Period',
+  '/': 'Slash',
+  rshift: 'ShiftRight',
+  'kpad*': 'NumpadMultiply',
+  lalt: 'AltLeft',
+  space: 'Space',
+  caplck: 'CapsLock',
+  numlck: 'NumLock',
+  scrlck: 'ScrollLock',
+  'kpad-': 'NumpadSubtract',
+  'kpad+': 'NumpadAdd',
+  'kpad.': 'NumpadDecimal',
+  kpdent: 'NumpadEnter',
+  rctrl: 'ControlRight',
+  'kpad/': 'NumpadDivide',
+  ralt: 'AltRight',
+  pause: 'Pause',
+  home: 'Home',
+  up: 'ArrowUp',
+  pgup: 'PageUp',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  end: 'End',
+  down: 'ArrowDown',
+  pgdn: 'PageDown',
+  insert: 'Insert',
+  delete: 'Delete',
+};
+
+/** The browser's physical key (`KeyboardEvent.code`) for a key as EDuke32 names it, `LCtrl` or `Kpad8`, or undefined for one the game is not handed. */
+export function codeOf(name: string): string | undefined {
+  const key = name.toLowerCase();
+  const code = NAMES[key] ??
+    (/^[a-z]$/.test(key)
+      ? `Key${key.toUpperCase()}`
+      : /^[0-9]$/.test(key)
+      ? `Digit${key}`
+      : /^f([1-9]|1[0-2])$/.test(key)
+      ? key.toUpperCase()
+      : /^kpad[0-9]$/.test(key)
+      ? `Numpad${key.slice(4)}`
+      : undefined);
+  return code !== undefined && code in SCANCODES ? code : undefined;
+}
+
 /** The characters the keys type, unshifted and shifted, on a US keyboard, as the keys themselves are read. */
 const CHARACTERS: Record<string, [string, string]> = {
   Space: [' ', ' '],

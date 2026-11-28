@@ -47,6 +47,7 @@ export async function startDuke(
     packs.flatMap((pack) => pack.assets ?? []).map(async (name) => ({ path: `${GAME_DIR}/${name}`, data: await fetchFile(`${ASSETS}/packs/${name}`) })),
   );
   let shift = false;
+  let rest = { x: 0, y: 0 };
   return await startWorkerGame<DukeStart>('duke3d', 'engine', {
     payload: {
       build: { glue: fileUrl(`${ASSETS}/eduke32.js`), wasm: fileUrl(`${ASSETS}/eduke32.wasm`) },
@@ -91,6 +92,15 @@ export async function startDuke(
         return true;
       },
       wheel: (up) => post({ type: 'input', data: { wheel: up } }),
+      // The engine takes the mouse in whole steps, so what a move has past them waits for the next:
+      // a finger dragged slowly over the game (`touch.ts`) turns as far as one dragged fast.
+      mouse(dx, dy) {
+        const x = rest.x + dx;
+        const y = rest.y + dy;
+        const whole = { x: Math.trunc(x), y: Math.trunc(y) };
+        rest = { x: x - whole.x, y: y - whole.y };
+        if (whole.x || whole.y) post({ type: 'mouse', dx: whole.x, dy: whole.y });
+      },
     }),
   }, { sound, log, onKeep, onProgress, ...(online ? { online } : {}), ...(lobby ? { lobby } : {}) });
 }
