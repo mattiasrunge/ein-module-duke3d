@@ -47,10 +47,11 @@ const SNAPSHOT_FILE = 'latejoin.esv';
 
 /**
  * The hosted game, as the host's engine starts it: Duke's volume and level from 0 (a user map is
- * volume 0, level 7), its game type (`ud.m_coop`), the user map's file when it is one, and how many
- * may play.
+ * volume 0, level 7), its game type (`ud.m_coop`), the user map's file when it is one, how many
+ * may play, and its CPU players, when it has them: their skill (`Net_SeatBots`'s, 0 to 3) and how
+ * many play, they among them, while nobody else has joined.
  */
-export type Hosted = { volume: number; level: number; mode: number; file?: string; maxPlayers: number };
+export type Hosted = { volume: number; level: number; mode: number; file?: string; maxPlayers: number; bots?: { skill: number; fill: number } };
 
 /** What the transport tells another player. */
 type Control =
@@ -358,15 +359,20 @@ export class DukeLink {
     }
   }
 
-  /** The host seats the guest at `address` at the first free slot, or tells them again where they sit. */
+  /**
+   * The host seats the guest at `address` at the first slot neither a guest nor a CPU player has,
+   * or tells them again where they sit. People alone count toward the most who may play: a CPU
+   * player gives up their seat once the one seated has caught up (oldnet.cpp's join flow), so a
+   * game its CPU players fill still seats someone, past them.
+   */
   #seat(address: number, name: string | undefined): void {
     const seated = this.#slots.get(address);
     if (seated !== undefined) return this.#tell(address, { t: 'joined', slot: seated });
+    if (1 + this.#addresses.size >= (this.#server?.maxPlayers ?? MAX_SLOTS)) return this.#tell(address, { t: 'refused', reason: 'The game is full' });
     const bots = this.duke._Net_GetBotMask();
-    const most = Math.min(this.#server?.maxPlayers ?? MAX_SLOTS, MAX_SLOTS);
     let slot = 1;
-    while (slot < most && (this.#addresses.has(slot) || bots & (1 << slot))) slot++;
-    if (slot >= most) return this.#tell(address, { t: 'refused', reason: 'The game is full' });
+    while (slot < MAX_SLOTS && (this.#addresses.has(slot) || bots & (1 << slot))) slot++;
+    if (slot >= MAX_SLOTS) return this.#tell(address, { t: 'refused', reason: 'The game is full' });
     this.log(`net: ${name ?? 'a player'} joins at slot ${slot}`);
     this.#addresses.set(slot, address);
     this.#slots.set(address, slot);

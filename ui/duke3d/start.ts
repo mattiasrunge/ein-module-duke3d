@@ -5,7 +5,7 @@
 import type { ServerInfo } from '@games/api';
 import type { EmscriptenBuild } from '@games/engine';
 import type { Level } from '../../lib/api.ts';
-import { MODES } from '../../lib/games.ts';
+import { MODES, SKILLS } from '../../lib/games.ts';
 import type { Hosted } from './net.ts';
 
 /** Where the game's files are in Emscripten's file system: its working directory, as Duke's own was, its files and the player's saves and settings. */
@@ -29,10 +29,11 @@ export type DukeStart = {
 /** The user map's level: Duke's User Map, volume 1, level 8, which plays `boardfilename`. */
 const USER_MAP = { volume: 0, level: 7 };
 
-/** The hosted game `server`, as its host's engine starts it: on one of the game's `levels`, or on a user map. */
+/** The hosted game `server`, as its host's engine starts it: on one of the game's `levels`, or on a user map; with its CPU players. */
 export function hostedOf(levels: Level[], server: ServerInfo): Hosted {
   const map = server.map.toLowerCase();
   const level = levels.find((level) => level.map === map);
   const at = level ? { volume: level.volume, level: level.level } : { ...USER_MAP, file: `${map}.map` };
-  return { ...at, mode: MODES[server.mode] ?? 0, maxPlayers: server.maxPlayers };
+  const bots = server.bots && { skill: SKILLS[server.bots.skill] ?? 0, fill: server.bots.fill };
+  return { ...at, mode: MODES[server.mode] ?? 0, maxPlayers: server.maxPlayers, ...(bots ? { bots } : {}) };
 }

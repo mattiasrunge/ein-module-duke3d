@@ -2001,10 +2001,10 @@ index e052e0e..f0d7029 100644
              auto const grptype = FindGrpInfo(crcval, st.st_size);
  
 diff --git a/source/duke3d/src/menus.cpp b/source/duke3d/src/menus.cpp
-index 1bc19f6..6668a51 100644
+index 1bc19f6..056f409 100644
 --- a/source/duke3d/src/menus.cpp
 +++ b/source/duke3d/src/menus.cpp
-@@ -1617,6 +1617,45 @@ static void netmenu_js_quote(char *dst, int dstsize, const char *src)
+@@ -1617,6 +1617,51 @@ static void netmenu_js_quote(char *dst, int dstsize, const char *src)
      dst[j] = 0;
  }
  
@@ -2017,13 +2017,19 @@ index 1bc19f6..6668a51 100644
 +// The level the game starts on, once, as its menu comes up: the hosted game
 +// this engine hosts (the worker's transport says when), or the level a player
 +// chose to play alone (Module.einLevel). volume << 16 | level << 8 | game type,
-+// and EIN_ONLINE for a hosted game; -1 for none.
++// and EIN_ONLINE for a hosted game, with its CPU players when it has them: how
++// many play while nobody else has joined, less one, at EIN_BOTS_FILL (4 bits),
++// and their skill at EIN_BOTS_SKILL (2 bits); -1 for none.
 +#define EIN_ONLINE (1 << 24)
++#define EIN_BOTS_SKILL 25
++#define EIN_BOTS_FILL 27
 +EM_JS(int, ein_launch, (void), {
 +    const hosted = Module.einDuke && Module.einDuke.launch();
 +    const launch = hosted || Module.einLevel;
 +    Module.einLevel = undefined;
-+    return launch ? (launch.volume << 16) | (launch.level << 8) | (launch.mode || 0) | (hosted ? 1 << 24 : 0) : -1;
++    const bots = hosted && hosted.bots;
++    return launch ? (launch.volume << 16) | (launch.level << 8) | (launch.mode || 0) | (hosted ? 1 << 24 : 0)
++        | (bots ? ((bots.fill - 1) << 27) | (bots.skill << 25) : 0) : -1;
 +});
 +EM_JS(void, ein_net_leave, (void), {
 +    if (Module.einDuke) Module.einDuke.leave();
@@ -2050,7 +2056,7 @@ index 1bc19f6..6668a51 100644
  // --- action bridge (C -> transport) ----------------------------------------
  // Browser: run_script into window.NetMenu (the JS transport). Native: call the
  // C++ transport API directly (net_transport_native.cpp), which drives the same
-@@ -1637,6 +1676,30 @@ extern "C" {
+@@ -1637,6 +1682,30 @@ extern "C" {
  }
  #endif
  
@@ -2081,7 +2087,7 @@ index 1bc19f6..6668a51 100644
  static void netmenu_host(void)
  {
      // A new transport match starts with human ownership. Localbot is a
-@@ -1649,7 +1712,8 @@ static void netmenu_host(void)
+@@ -1649,7 +1718,8 @@ static void netmenu_host(void)
      else
          ud.m_dmflags |= DMFLAG_NOAUTOAIM;
      LOG_F(INFO, "[aim] match autoaim: %s", s_netAutoAim ? "allowed" : "forced off");
@@ -2091,7 +2097,7 @@ index 1bc19f6..6668a51 100644
      char name[80], player[80], script[256];
      netmenu_js_quote(name, sizeof name, s_netMatchName);
      netmenu_js_quote(player, sizeof player, szPlayerName);
-@@ -1668,7 +1732,16 @@ static void netmenu_host(void)
+@@ -1668,7 +1738,16 @@ static void netmenu_host(void)
  static void netmenu_join_row(int idx)
  {
      Net_SetLocalBot(0);
@@ -2109,7 +2115,7 @@ index 1bc19f6..6668a51 100644
      char player[80], script[160];
      netmenu_js_quote(player, sizeof player, szPlayerName);
      Bsnprintf(script, sizeof script, "window.NetMenu&&window.NetMenu.joinRow(%d,%s)", idx, player);
-@@ -1680,7 +1753,8 @@ static void netmenu_join_row(int idx)
+@@ -1680,7 +1759,8 @@ static void netmenu_join_row(int idx)
  static void netmenu_join_code(void)
  {
      Net_SetLocalBot(0);
@@ -2119,7 +2125,7 @@ index 1bc19f6..6668a51 100644
      // Static: a full invite is ~500 chars and js_quote can double it; the old
      // code[176]/script[320] silently truncated every real invite into "invalid code".
      static char code[2112], script[2304];
-@@ -1695,7 +1769,7 @@ static void netmenu_join_code(void)
+@@ -1695,7 +1775,7 @@ static void netmenu_join_code(void)
  }
  static void netmenu_set_ping(int idx)
  {
@@ -2128,7 +2134,7 @@ index 1bc19f6..6668a51 100644
      char s[96]; Bsnprintf(s, sizeof s, "window.NetMenu&&window.NetMenu.setPing(%d)", idx); emscripten_run_script(s);
  #else
      (void)idx;
-@@ -1703,7 +1777,7 @@ static void netmenu_set_ping(int idx)
+@@ -1703,7 +1783,7 @@ static void netmenu_set_ping(int idx)
  }
  static void netmenu_set_share(int shareOn)
  {
@@ -2137,7 +2143,7 @@ index 1bc19f6..6668a51 100644
      char s[96]; Bsnprintf(s, sizeof s, "window.NetMenu&&window.NetMenu.setAllowDl(%d)", shareOn ? 0 : 1); emscripten_run_script(s);
  #else
      (void)shareOn;   // native GRP sharing not wired yet
-@@ -1711,7 +1785,9 @@ static void netmenu_set_share(int shareOn)
+@@ -1711,7 +1791,9 @@ static void netmenu_set_share(int shareOn)
  }
  static void netmenu_browse(int start)
  {
@@ -2148,7 +2154,7 @@ index 1bc19f6..6668a51 100644
      emscripten_run_script(start ? "window.NetMenu&&window.NetMenu.startBrowse()" : "window.NetMenu&&window.NetMenu.stopBrowse()");
  #else
      net_native_browse(start);
-@@ -1721,7 +1797,9 @@ static void netmenu_leave(void)
+@@ -1721,7 +1803,9 @@ static void netmenu_leave(void)
  {
      s_netHosting = 0;
      Net_SetLocalBot(0);
@@ -2159,7 +2165,7 @@ index 1bc19f6..6668a51 100644
      emscripten_run_script("window.NetMenu&&window.NetMenu.leave()");
  #else
      net_native_leave();
-@@ -1729,7 +1807,9 @@ static void netmenu_leave(void)
+@@ -1729,7 +1813,9 @@ static void netmenu_leave(void)
  }
  static void netmenu_pull_grp_labels(void)
  {
@@ -2170,7 +2176,7 @@ index 1bc19f6..6668a51 100644
      const char *s = emscripten_run_script_string(
          "(function(){try{var g=window.DukeNet&&DukeNet.getLocalGrp();return g&&g.labels?g.labels.join(', '):'';}catch(e){return '';}})()");
      netmenu_clamp(s_netGrpLabels, sizeof s_netGrpLabels, s);
-@@ -1804,7 +1884,9 @@ extern "C" void Web_MuteCfgGuard(int preWrite)
+@@ -1804,7 +1890,9 @@ extern "C" void Web_MuteCfgGuard(int preWrite)
  
  extern "C" void NetMenu_SetInGame(int in_game)
  {
@@ -2181,7 +2187,7 @@ index 1bc19f6..6668a51 100644
      emscripten_run_script(in_game ? "window.DukeNet&&window.DukeNet.setInGame(true)"
                                    : "window.DukeNet&&window.DukeNet.setInGame(false)");
  #else
-@@ -1817,7 +1899,9 @@ extern "C" void NetMenu_SetInGame(int in_game)
+@@ -1817,7 +1905,9 @@ extern "C" void NetMenu_SetInGame(int in_game)
  // Legacy RESYNC broadcast: every veteran reloads and rendezvouses (mode 0).
  static void netmenu_send_snapshot(int seatMask)
  {
@@ -2192,7 +2198,7 @@ index 1bc19f6..6668a51 100644
      char scr[160];
      Bsnprintf(scr, sizeof scr,
                "window.DukeNet&&window.DukeNet.sendSnapshot&&window.DukeNet.sendSnapshot(%d,-1,0,0)", seatMask);
-@@ -1832,7 +1916,9 @@ static void netmenu_send_snapshot(int seatMask)
+@@ -1832,7 +1922,9 @@ static void netmenu_send_snapshot(int seatMask)
  // anything. Called from the oldnet.cpp join state machine.
  void netmenu_send_snapshot_to(int seatMask, int slot, int plc, int isJoin)
  {
@@ -2203,7 +2209,7 @@ index 1bc19f6..6668a51 100644
      char scr[192];
      Bsnprintf(scr, sizeof scr,
                "window.DukeNet&&window.DukeNet.sendSnapshot&&window.DukeNet.sendSnapshot(%d,%d,%d,%d)",
-@@ -1952,16 +2038,30 @@ static MenuEntry_t ME_NET_ROOT_HOSTPUB  = MAKE_MENUENTRY( "Host Public Game",
+@@ -1952,16 +2044,30 @@ static MenuEntry_t ME_NET_ROOT_HOSTPUB  = MAKE_MENUENTRY( "Host Public Game",
  static MenuLink_t MEO_NET_ROOT_HOSTPRIV = { MENU_NET_HOSTCFG,  MA_Advance, };
  static MenuEntry_t ME_NET_ROOT_HOSTPRIV = MAKE_MENUENTRY( "Host Private Game",  &MF_Redfont, &MEF_CenterMenu, &MEO_NET_ROOT_HOSTPRIV, Link );
  static MenuLink_t MEO_NET_ROOT_BROWSE   = { MENU_NET_BROWSE,   MA_Advance, };
@@ -2234,7 +2240,7 @@ index 1bc19f6..6668a51 100644
  
  // HOST CONFIG
  static MenuString_t MEO_NET_CFG_NAME = MAKE_MENUSTRING( s_netMatchName, &MF_Bluefont, NET_NAME_MAX, 0 );
-@@ -2075,7 +2175,11 @@ static MenuEntry_t ME_NET_MAXPING = MAKE_MENUENTRY( "Max Ping", &MF_Redfont, &ME
+@@ -2075,7 +2181,11 @@ static MenuEntry_t ME_NET_MAXPING = MAKE_MENUENTRY( "Max Ping", &MF_Redfont, &ME
  static MenuLink_t MEO_NET_BROWSE_ROW = { MENU_NULL, MA_None, }; // activation handled manually; no auto-advance
  static MenuEntry_t ME_NET_BROWSE_ROW_TEMPLATE = MAKE_MENUENTRY( NULL, &MF_Minifont, &MEF_NetBrowseRow, &MEO_NET_BROWSE_ROW, Link );
  static MenuEntry_t ME_NET_BROWSE_ROW[NET_BROWSE_MAX];
@@ -2246,7 +2252,7 @@ index 1bc19f6..6668a51 100644
  static MenuEntry_t *MEL_NET_BROWSE[1 + NET_BROWSE_MAX]; // [0]=Max Ping, [1..]=rows; built at runtime
  
  // JOIN BY CODE
-@@ -2155,7 +2259,11 @@ static MenuMenu_t M_NETOPTIONS = MAKE_MENUMENU( "Net Game Options", &MMF_NetSetu
+@@ -2155,7 +2265,11 @@ static MenuMenu_t M_NETOPTIONS = MAKE_MENUMENU( "Net Game Options", &MMF_NetSetu
  static MenuMenu_t M_NETJOIN = MAKE_MENUMENU( "Join Network Game", &MMF_SmallOptionsNarrow, MEL_NETJOIN );
  #ifdef NETMENU
  static MenuMenu_t M_NET_HOSTCFG  = MAKE_MENUMENU( "Host Game", &MMF_SmallOptions, MEL_NET_HOSTCFG );
@@ -2258,7 +2264,7 @@ index 1bc19f6..6668a51 100644
  static MenuMenu_t M_NET_JOINCODE = MAKE_MENUMENU( "Join by Code", &MMF_SmallOptions, MEL_NET_JOINCODE );
  static MenuMenu_t M_NET_LOBBY    = MAKE_MENUMENU( "Multiplayer Lobby", &MMF_SmallOptions, MEL_NET_LOBBY );
  static MenuMenu_t M_NET_CHANGEMAP = MAKE_MENUMENU( "Change Map", &MMF_SmallOptions, MEL_NET_CHANGEMAP );
-@@ -2397,6 +2505,10 @@ static void netmenu_rebuild_browse(void)
+@@ -2397,6 +2511,10 @@ static void netmenu_rebuild_browse(void)
      }
  
      MEL_NET_BROWSE[0] = &ME_NET_MAXPING;
@@ -2269,7 +2275,7 @@ index 1bc19f6..6668a51 100644
      int n = 0;
      for (int i = 0; i < s_netLobbyCount && i < NET_BROWSE_MAX; ++i)
      {
-@@ -2413,6 +2525,10 @@ static void netmenu_rebuild_browse(void)
+@@ -2413,6 +2531,10 @@ static void netmenu_rebuild_browse(void)
      M_NET_BROWSE.numEntries = 1 + n;
      if (M_NET_BROWSE.currentEntry >= M_NET_BROWSE.numEntries)
          M_NET_BROWSE.currentEntry = 0;
@@ -2280,7 +2286,7 @@ index 1bc19f6..6668a51 100644
  }
  
  static sjson_context *netmenu_json(void)
-@@ -3380,6 +3496,11 @@ static void Menu_Pre(MenuID_t cm)
+@@ -3380,6 +3502,11 @@ static void Menu_Pre(MenuID_t cm)
          MenuEntry_DisableOnCondition(&ME_MAIN_QUITTOTITLE, g_netServer || numplayers > 1);
          fallthrough__;
      case MENU_MAIN:
@@ -2292,7 +2298,7 @@ index 1bc19f6..6668a51 100644
          if ((g_netServer || ud.multimode > 1) && ud.recstat != 2)
          {
              ME_MAIN_NEWGAME.entry = &MEO_MAIN_NEWGAME_NETWORK;
-@@ -3613,6 +3734,9 @@ static void Menu_Pre(MenuID_t cm)
+@@ -3613,6 +3740,9 @@ static void Menu_Pre(MenuID_t cm)
              !s_netHosting || s_netMyConnectIndex != 0
              || g_player[myconnectindex].ps == NULL
              || !(g_player[myconnectindex].ps->gm & MODE_GAME));
@@ -2302,7 +2308,7 @@ index 1bc19f6..6668a51 100644
          break;
      case MENU_NET_HOSTCFG:
      case MENU_NET_CHANGEMAP:
-@@ -3947,6 +4071,15 @@ static void Menu_PreDraw(MenuID_t cm, MenuEntry_t* entry, const vec2_t origin)
+@@ -3947,6 +4077,15 @@ static void Menu_PreDraw(MenuID_t cm, MenuEntry_t* entry, const vec2_t origin)
              netlobbyrow_t & r = s_netLobby[i];
              int const paid = (r.grpState == 2);
              int const namepal = paid ? MF_Minifont.pal_disabled : (i == cur) ? MF_Minifont.pal_selected : MF_Minifont.pal_deselected;
@@ -2318,7 +2324,7 @@ index 1bc19f6..6668a51 100644
              // name (clipped so it never collides with the columns)
              char nm[24];
              Bstrncpyz(nm, r.name, sizeof nm);
-@@ -4936,6 +5069,13 @@ static void Menu_EntryLinkActivate(MenuEntry_t *entry)
+@@ -4936,6 +5075,13 @@ static void Menu_EntryLinkActivate(MenuEntry_t *entry)
  
  #ifdef NETMENU
      case MENU_NETWORK:
@@ -2332,7 +2338,7 @@ index 1bc19f6..6668a51 100644
          // HOST PUBLIC / HOST PRIVATE record the mode, then the link advances to config.
          if (entry == &ME_NET_ROOT_HOSTPUB || entry == &ME_NET_ROOT_HOSTPRIV)
          {
-@@ -5179,7 +5319,11 @@ static void Menu_EntryLinkActivate(MenuEntry_t *entry)
+@@ -5179,7 +5325,11 @@ static void Menu_EntryLinkActivate(MenuEntry_t *entry)
      }
      else if (entry == &ME_NET_LOBBY_LEAVE)
      {
@@ -2344,7 +2350,7 @@ index 1bc19f6..6668a51 100644
      }
  #endif
  }
-@@ -9316,7 +9460,7 @@ void M_DisplayMenus(void)
+@@ -9316,7 +9466,7 @@ void M_DisplayMenus(void)
      // live-reported "guest sits on the wallpaper while the host waits for players".
      {
          auto &nngm = g_player[myconnectindex].ps->gm;
@@ -2353,7 +2359,7 @@ index 1bc19f6..6668a51 100644
          // Debug/harness surface: expose {open, id} of the menu to the page whenever it
          // changes. Costs one string eval per menu TRANSITION (not per frame); lets the
          // headless rig wait for real menu states instead of guessing at timings, and
-@@ -9485,6 +9629,38 @@ void M_DisplayMenus(void)
+@@ -9485,6 +9635,42 @@ void M_DisplayMenus(void)
              return; // level is entering; skip the rest of this menu frame
          }
  #endif // NETNATIVE
@@ -2380,8 +2386,12 @@ index 1bc19f6..6668a51 100644
 +                // Each player's own autoaim setting holds, as in Duke's own
 +                // network games.
 +                ud.m_dmflags &= ~DMFLAG_NOAUTOAIM;
-+                // Only people play: no CPU players fill the empty seats.
-+                s_netMinPlayers = 1;
++                // CPU players take the seats nobody has until as many play as
++                // the hosted game says, and each gives theirs up as someone
++                // joins (Net_SeatBots, in netmenu_relaunch); without them, only
++                // people play.
++                s_netMinPlayers = ((launch >> EIN_BOTS_FILL) & 15) + 1;
++                s_netBotSkill = (launch >> EIN_BOTS_SKILL) & 3;
 +                s_netHosting = 1;
 +                Menu_Close(myconnectindex);
 +                netmenu_relaunch((launch >> 16) & 255, (launch >> 8) & 255);

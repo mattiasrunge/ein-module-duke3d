@@ -28,6 +28,14 @@
       { "value": "team", "label": "Team DukeMatch" },
       { "value": "lms", "label": "Last Man Standing" }
     ],
+    "bots": {
+      "skills": [
+        { "value": "piece-of-cake", "label": "Piece Of Cake" },
+        { "value": "lets-rock", "label": "Let's Rock" },
+        { "value": "come-get-some", "label": "Come Get Some" },
+        { "value": "damn-im-good", "label": "Damn I'm Good" }
+      ]
+    },
     "maxPlayers": 8,
     "defaultPlayers": 4,
     "defaultMaps": ["e1l1"],

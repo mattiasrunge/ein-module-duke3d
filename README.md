@@ -117,14 +117,14 @@ name in **Options → Player Setup**, you play under your account's.
 **Start server**, in a game's header, hosts the game for others to join: on one
 of its levels or user maps, in one of Duke's game types (DukeMatch, Cooperative,
 DukeMatch without items coming back, Team DukeMatch, Last Man Standing), for up
-to eight players. Everyone who has the game, and anyone with a share link to it,
-then sees **Join** at the foot of its frame, and can join from inside the game
-too: **Multiplayer** in its menu (Escape) has **Join a Game**, the games hosted
-of it with who hosted each, its level and game type and how many play, and,
-while you play in one, **Leave Game**, back to the menu to play alone; the host
-also has **Change Map**. No game runs on the server: the
-games module's `games-relay` service passes the players' moves between them, as
-Duke's own network games played, each player's game in step with the others'
+to eight players, with **CPU players** or without. Everyone who has the game, and
+anyone with a share link to it, then sees **Join** at the foot of its frame, and
+can join from inside the game too: **Multiplayer** in its menu (Escape) has
+**Join a Game**, the games hosted of it with who hosted each, its level and game
+type and how many play, and, while you play in one, **Leave Game**, back to the
+menu to play alone; the host also has **Change Map**. No game runs on the server:
+the games module's `games-relay` service passes the players' moves between them,
+as Duke's own network games played, each player's game in step with the others'
 (EDuke32's NetDuke32 netcode, as eduke32-wasm ports it).
 
 The first to join hosts: their game starts the level, and the others play
@@ -134,6 +134,17 @@ of everyone's game; when the host leaves, the others are back at the menu for a
 moment, and whoever has been in the game longest starts the level again, which
 the rest join. The names on the scoreboard are the players' own, their accounts'
 until they choose one. **Stop server** ends it for everyone.
+
+CPU players, turned on, take the seats nobody has until as many play as **Fill
+up to** says, the host among them, at one of Duke's skills, from Piece Of Cake
+to Damn I'm Good: alone, you play DukeMatch against the computer, and a game for
+four that two have joined still has four. They are CPU-1, CPU-2 and on, play in
+every game type, in Team DukeMatch on the team with fewest, and in Cooperative
+fight the monsters beside the players, never shooting them. Someone who joins takes a seat past theirs, and once
+they are in the game one of the CPU players leaves it. They think in the host's
+browser, which sends their moves as any player's, so many of them are more work
+for that browser; when the host leaves, whoever starts the level again seats
+them again, as many and as good.
 
 **⋮** > **Share** on a game's page makes a link to the game that you send to
 someone without an account here: they open it in their browser and play the
