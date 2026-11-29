@@ -112,6 +112,9 @@ EM_JS(void, ein_wrote, (const char *path), {
 // platform/emscripten/ein-library.js: Module.canvas as "!canvas".
 extern "C" void ein_canvas(void);
 
+// A message box's text goes to stderr, which the worker logs, not through the
+// engine's log: G_GameExit shows its message after G_Shutdown, whose
+// OSD_Cleanup has freed the console that log writes to.
 int32_t wm_msgbox(const char *name, const char *fmt, ...)
 {
     char *buf = (char *)Balloca(MSGBOX_PRINTF_MAX);
@@ -122,7 +125,7 @@ int32_t wm_msgbox(const char *name, const char *fmt, ...)
     va_end(va);
     buf[MSGBOX_PRINTF_MAX-1] = 0;
 
-    LOG_F(WARNING, "%s: %s", name, buf);
+    fprintf(stderr, "%s: %s\n", name, buf);
     return 0;
 }
 
