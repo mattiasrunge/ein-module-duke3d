@@ -28,7 +28,8 @@ duke3dPacks.spec = {
   args: [],
   flags: [],
   examples: ['duke3d-packs'],
-  returns: 'One entry per pack: its id (what duke3d-fetch takes), title, about, its file, size in bytes, its definitions files and the module\'s own for it when it has any, and whether it is fetched; every game loads those fetched.',
+  returns:
+    "One entry per pack: its id (what duke3d-fetch takes), title, about, its file, size in bytes, its definitions files and the module's own for it when it has any, and whether it is fetched; every game loads those fetched.",
 };
 
 export default duke3dPacks;

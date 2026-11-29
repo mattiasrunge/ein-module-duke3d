@@ -17,7 +17,7 @@ export const GRP_FILE = /^duke3d.*\.grp$/i;
 export const MODES: Record<string, number> = { dukematch: 0, coop: 1, 'dukematch-nospawn': 2, team: 3, lms: 5 };
 
 /**
- * The CPU players' skills, as the drop-in's `multiplayer.bots.skills` names them, by the engine's
+ * The bots' skills, as the drop-in's `multiplayer.bots.skills` names them, by the engine's
  * number for each (`Net_SeatBots`), Duke's skill names from the worst.
  */
 export const SKILLS: Record<string, number> = { 'piece-of-cake': 0, 'lets-rock': 1, 'come-get-some': 2, 'damn-im-good': 3 };

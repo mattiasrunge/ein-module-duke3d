@@ -48,7 +48,7 @@ const SNAPSHOT_FILE = 'latejoin.esv';
 /**
  * The hosted game, as the host's engine starts it: Duke's volume and level from 0 (a user map is
  * volume 0, level 7), its game type (`ud.m_coop`), the user map's file when it is one, how many
- * may play, and its CPU players, when it has them: their skill (`Net_SeatBots`'s, 0 to 3) and how
+ * may play, and its bots, when it has them: their skill (`Net_SeatBots`'s, 0 to 3) and how
  * many play, they among them, while nobody else has joined.
  */
 export type Hosted = { volume: number; level: number; mode: number; file?: string; maxPlayers: number; bots?: { skill: number; fill: number } };
@@ -360,10 +360,10 @@ export class DukeLink {
   }
 
   /**
-   * The host seats the guest at `address` at the first slot neither a guest nor a CPU player has,
+   * The host seats the guest at `address` at the first slot neither a guest nor a bot has,
    * or tells them again where they sit. People alone count toward the most who may play: a CPU
    * player gives up their seat once the one seated has caught up (oldnet.cpp's join flow), so a
-   * game its CPU players fill still seats someone, past them.
+   * game its bots fill still seats someone, past them.
    */
   #seat(address: number, name: string | undefined): void {
     const seated = this.#slots.get(address);
