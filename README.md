@@ -151,7 +151,7 @@ and sounds to them.
 ## Saved games and settings
 
 The game's **Save** and **Load** keep your games in your home, in
-`.duke3d/<game>/`, one folder for each game you play, so a save is loaded only
+`~/.games/duke3d/<game>/`, one folder for each game you play, so a save is loaded only
 into the game it was made in and nobody else sees it. Each save is a file,
 `save0000.esv` on, as EDuke32 writes it. Beside them are `eduke32.cfg`, the
 game's video, sound and mouse settings, and `settings.cfg`, its keys and its
