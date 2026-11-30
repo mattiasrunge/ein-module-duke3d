@@ -1,18 +1,18 @@
 #!bash
-# duke3d-fetch — fetches one of the add-on packs duke3d-packs offers into the packs folder, when
+# duke3d-fetch — fetches one of the add-on packs duke3d-packs offers into the module's data folder, when
 # someone chooses Fetch in a game's Packs dialog, checked against its SHA-256. The free game the
 # module offers games-fetch fetches. It runs as whoever runs it, which has to be the administrator:
 # EiN lets only the administrator fetch URLs.
-arg --desc "Fetch an add-on pack for Duke Nukem 3D into the packs folder"
+arg --desc "Fetch an add-on pack for Duke Nukem 3D into the module's packs folder, /var/lib/games/duke3d/packs"
 arg --effect write
 arg '<game>' string "a pack: sc55, psx, voxels, widescreen or hrp"
 arg --example "duke3d-fetch sc55"
-arg --returns "nothing; the pack is in /groups/users/duke3d/.packs."
+arg --returns "nothing; the pack is in /var/lib/games/duke3d/packs."
 arg --export
 
-
-games=/groups/users/duke3d
-packs=$games/.packs
+# Where lib/packs.ts has the packs: the module's data folder, which only the administrator writes
+# and everyone reads.
+packs=/var/lib/games/duke3d/packs
 
 # The packs, as lib/packs.ts lists them for duke3d-packs: their file, where they are fetched from
 # and their SHA-256.
@@ -46,7 +46,6 @@ case "$GAME" in
 esac
 if [ -n "$pack" ]; then
   mkdir -p "$packs"
-  attrs -J 'processing=[]' "$games"
   # Fetched beside where it goes, on disk: EiN's /tmp is memory, and a pack can be 1 GB.
   part=$packs/.$pack.part
   if ! curl -fLs -o "$part" "$url"; then

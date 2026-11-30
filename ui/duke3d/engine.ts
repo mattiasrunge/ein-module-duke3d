@@ -3,6 +3,7 @@ import { execCommand } from '@ein/ui/signals';
 import type { RunningGame, StartOptions } from '@games/adapter';
 import { fetchFile, startWorkerGame } from '@games/worker';
 import type { InstalledGame, Pack } from '../../lib/api.ts';
+import { PACKS } from '../../lib/packs.ts';
 import { typedCharacter } from '@games/key-names';
 import { scancode } from './keys.ts';
 import { type DukeStart, GAME_DIR } from './start.ts';
@@ -13,8 +14,7 @@ const ASSETS = '/usr/modules/duke3d/assets';
 /** The files read from EiN as the game asks for them, not fetched whole: the GRPs, the game's data, up to 44 MB of it. */
 const LAZY = /\.grp$/i;
 
-/** Where the packs fetched are (`lib/packs.ts`), and where the game finds them. */
-const PACKS = '/groups/users/duke3d/.packs';
+/** Where the game finds the packs fetched. */
 const AUTOLOAD = `${GAME_DIR}/autoload`;
 
 /**

@@ -1,11 +1,10 @@
 /**
- * Where the game data is: a folder in the household's shared home, so everyone signed in plays the
- * same games and may add to them. Each folder in it with a `duke3d*.grp` is a game, as Duke Nukem
- * 3D's directory was: its GRP, and beside it whatever else the game reads, a user map, CON files or
- * demos. The free games the module's drop-in offers are fetched here by `games-fetch`; a GRP or a
- * folder dropped on the Games page is uploaded here.
+ * What the module knows of Duke Nukem 3D's games. A game is a `game` node in /archive/games
+ * (`@games/nodes`) holding a `duke3d*.grp`, as Duke Nukem 3D's directory held it: its GRP, and
+ * beside it whatever else the game reads, a user map, CON files or demos. The free game the
+ * module's drop-in offers `games-fetch` makes one of; a GRP or a folder dropped on the Games page is
+ * uploaded into a new one.
  */
-export const GAMES = '/groups/users/duke3d';
 
 /** A base GRP, as EDuke32 looks for one: `duke3d.grp`, `DUKE3D.GRP`, `duke3d_atomic.grp`. */
 export const GRP_FILE = /^duke3d.*\.grp$/i;
@@ -48,10 +47,13 @@ const DESCRIPTIONS: Record<string, string> = {
 /** What the edition titled `title` is, when the module knows it. */
 export const descriptionOf = (title: string): string | undefined => DESCRIPTIONS[title];
 
-/** The title of the game in folder `name` whose GRP is `size` bytes. */
+/** The title of the game named `name` whose GRP is `size` bytes. */
 export function titleOf(name: string, size: number): string {
   return EDITIONS[size] ?? name;
 }
+
+/** Whether a GRP of `size` bytes is one of the editions the module knows, 3D Realms' own. */
+export const isKnown = (size: number): boolean => size in EDITIONS;
 
 /** Whether a GRP of `size` bytes is the shareware episode's, which plays no user map, as Duke's shareware never did. */
 export const isShareware = (size: number): boolean => size === SHAREWARE;

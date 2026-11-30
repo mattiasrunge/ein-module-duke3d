@@ -2,16 +2,17 @@
 export type Level = { map: string; volume: number; level: number; title: string };
 
 /**
- * A game in the games folder, as `duke3d-games` answers it: what the Games page reads of it (its
- * `GameEntry`), and what the adapter needs to start it: its GRP and the files beside it.
+ * A game of the module, a `game` node in /archive/games, as `duke3d-games` answers it: what the
+ * Games page reads of it (its `GameEntry`), and what the adapter needs to start it: its GRP and
+ * the files beside it.
  */
 export type InstalledGame = {
-  /** The folder's name, which is also how the game's page and a card remember it. */
+  /** The node's name, which is also how the game's page, a card and the player's saves remember it. */
   id: string;
-  /** What the Games page calls it: Duke Nukem 3D's edition when the module knows its GRP, else the folder's name. */
+  /** What the Games page calls it: Duke Nukem 3D's edition when the module knows its GRP, else the node's name. */
   title: string;
   state: 'installed';
-  /** The game's folder. */
+  /** The game's node, `/archive/games/<id>`. */
   path: string;
   /** Its GRP, its size and its user maps, as the Games page shows them under its title. */
   detail: string;
@@ -19,17 +20,23 @@ export type InstalledGame = {
   description?: string;
   /** Its genre on the Games page: `Shooter`, as libretro's database names Duke Nukem 3D's. */
   genre: 'Shooter';
+  /** The year it came out and who made it, for an edition the module knows. */
+  year?: number;
+  developer?: string;
+  /** What it was made for, `dos`, and the most who play it at once. */
+  platform: 'dos';
+  players: number;
   /**
    * Its picture, `coverPath` once it is there: its title screen, read out of its GRP and written
    * there as a PNG the first time it is listed, or a frame taken on its page since; none when the GRP
    * has none.
    */
   cover?: string;
-  /** `coverPhoto` in its folder, where its picture is kept. */
+  /** `coverPhoto` in its node, where its picture is kept. */
   coverPath: string;
-  /** The game's GRP, `duke3d.grp` or another `duke3d*.grp`, as named in the folder. */
+  /** The game's GRP, `duke3d.grp` or another `duke3d*.grp`, as named in the node. */
   grp: string;
-  /** Every file in the folder but its cover, the GRP among them: the game loads them all, as Duke did from its directory. */
+  /** Every file in the node but its cover and hidden files, the GRP among them: the game loads them all, as Duke did from its directory. */
   files: string[];
   /** Bytes, the files together. */
   size: number;
@@ -37,7 +44,7 @@ export type InstalledGame = {
   levels?: Level[];
   /**
    * The maps it is started or hosted on: its levels' (`e1l1`), then its user maps, the `.map` files in
-   * its folder, by name without `.map`; the shareware episode plays no user maps.
+   * its node, by name without `.map`; the shareware episode plays no user maps.
    */
   maps?: string[];
   /** Its levels' titles, by their maps' names: `e1l1`, `Hollywood Holocaust`. */
@@ -46,9 +53,9 @@ export type InstalledGame = {
   hostable?: boolean;
 };
 
-/** A free game the module fetches with `duke3d-fetch`, while its folder is not there. */
+/** A free game the drop-in offers, which `games-fetch` fetches, while there is no game by its id. */
 export type OfferedGame = {
-  /** The folder it is fetched into, and what `duke3d-fetch` takes. */
+  /** The name of the game node it is fetched into, and what `games-fetch duke3d` takes. */
   id: string;
   title: string;
   state: 'offered';
@@ -59,7 +66,7 @@ export type OfferedGame = {
   download: number;
 };
 
-/** A game as `duke3d-games` answers it: in the games folder, or offered to fetch. */
+/** A game as `duke3d-games` answers it: installed, or offered to fetch. */
 export type Game = InstalledGame | OfferedGame;
 
 /** A pack as `duke3d-packs` answers it: what it is, and whether it is fetched, which every game then loads. */

@@ -3,7 +3,6 @@
   "icon": "/usr/modules/duke3d/assets/icon.svg",
   "route": "/games/duke3d",
   "list": "duke3d-games",
-  "folder": "/groups/users/duke3d",
   "offers": [
     {
       "id": "shareware",
@@ -13,12 +12,12 @@
       "download": 5906712,
       "url": "https://archive.org/download/duke3d_201910/DukeNukem3D1.3DSharewareFULL.zip",
       "sha256": "ae65d993ab342b3d859ec4298650498bd0597ae53875197a029f26e76e5f69a6",
-      "keep": [{ "from": "DUKE3D/DUKE3D.GRP", "to": "shareware/duke3d.grp" }, { "from": "DUKE3D/LICENSE.TXT", "to": "shareware/license.txt" }]
+      "keep": [{ "from": "DUKE3D/DUKE3D.GRP", "to": "duke3d.grp" }, { "from": "DUKE3D/LICENSE.TXT", "to": "license.txt" }]
     }
   ],
   "drops": [
-    { "place": "own-folder", "label": "a Duke Nukem 3D GRP", "name": "^duke3d.*\\.grp$", "magic": [{ "at": 0, "text": "KenSilverman" }] },
-    { "place": "module", "label": "a Duke Nukem 3D game", "contains": "duke3d.grp" },
+    { "place": "new", "label": "a Duke Nukem 3D GRP", "name": "^duke3d.*\\.grp$", "magic": [{ "at": 0, "text": "KenSilverman" }] },
+    { "place": "new", "label": "a Duke Nukem 3D game", "contains": "duke3d.grp" },
     { "place": "game", "label": "a Duke Nukem 3D user map", "name": "\\.map$", "magic": [{ "at": 0, "hex": "07000000" }] }
   ],
   "multiplayer": {

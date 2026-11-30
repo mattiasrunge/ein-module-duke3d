@@ -1,12 +1,12 @@
 /**
  * The add-on packs for EDuke32 the module offers to fetch, from their makers' own downloads: each is
  * a zip the game loads beside its GRP (`-g`), its files replacing or adding to the GRP's. They are
- * fetched only when someone chooses to, into `PACKS`, and every game of the module loads them.
+ * fetched only when an administrator chooses to, into `PACKS`, and every game of the module loads them.
  */
-import { GAMES } from './games.ts';
+import { dataFolder } from '@games/api';
 
-/** Where the packs fetched are, beside the games: a folder of the games folder's own, which is no game. */
-export const PACKS = `${GAMES}/.packs`;
+/** Where the packs fetched are: the module's data folder, as they are no game but what every game plays on. */
+export const PACKS = `${dataFolder('duke3d')}/packs`;
 
 /** A pack the module knows: what it is, and where it is fetched from. */
 export type KnownPack = {

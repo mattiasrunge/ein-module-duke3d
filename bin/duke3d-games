@@ -1,10 +1,9 @@
 #!ts
-/** duke3d-games — the games in Duke Nukem 3D's games folder and the free one offered, as the Games page and the game's page list them. */
+/** duke3d-games — Duke Nukem 3D's games in /archive/games and the free one offered, as the Games page and the game's page list them. */
 import type { CmdReturn, Command } from '@ein/client';
 import type { GameEntry } from '@games/api';
 import type { Game } from '@duke3d/api';
 import { findGames } from '@duke3d/catalog';
-import { GAMES } from '@duke3d/games';
 
 const duke3dGames = async (cmd: Command): CmdReturn => {
   const [only] = cmd.args.filter((arg) => !arg.startsWith('-'));
@@ -23,17 +22,17 @@ duke3dGames.spec = {
   name: 'duke3d-games',
   effect: 'read' as const,
   description:
-    `List the games in ${GAMES}, each folder with a duke3d*.grp, the shareware episode first; then the free game the drop-in offers when it is not there yet, which games-fetch fetches`,
+    "List Duke Nukem 3D's games, each a game node in /archive/games whose module is duke3d holding a duke3d*.grp, the shareware episode first; then the free game the drop-in offers when it is not there yet, which games-fetch fetches",
   args: [{
-    name: 'folder',
+    name: 'game',
     type: 'path' as const,
     optional: true,
-    description: `only the game in this folder of ${GAMES}, as someone who opened a share link to it reads it`,
+    description: 'only the game at this path in /archive/games, as someone who opened a share link to it reads it',
   }],
   flags: [],
-  examples: ['duke3d-games', `duke3d-games ${GAMES}/shareware`],
+  examples: ['duke3d-games', 'duke3d-games /archive/games/shareware'],
   returns:
-    "One entry per game. An installed one: its id (the folder's name), title, state installed, path, detail, cover (its picture's path: its title screen, written as a PNG to coverPhoto in its folder the first time it is listed, or a frame taken on its page since), coverPath (where its picture is kept), the GRP it plays, every other file in the folder, their size in bytes, and its user maps (the .map files beside the GRP). An offered one: its id, title, state offered, about and download (bytes).",
+    "One entry per game. An installed one: its id (the node's name), title, state installed, path (its node), detail, genre, description, year and developer for an edition the module knows, platform, players, cover (its picture's path: its title screen, written as a PNG to coverPhoto in its node the first time it is listed, or a frame taken on its page since), coverPath (where its picture is kept), the GRP it plays, every other file in the node, their size in bytes, and its user maps (the .map files beside the GRP). An offered one: its id, title, state offered, about and download (bytes).",
 };
 
 export default duke3dGames;

@@ -37,9 +37,9 @@ archive.
 
 ## Install
 
-It needs EiN's games module (`games`, 0.1.3-dev.14 or later, for its engine
-worker kit, the keys in a game's header and the relay its players play
-together through), an EiN whose module API is 0.15.77
+It needs EiN's games module (`games`, 0.3.0-dev.7 or later, for its games kept
+as `game` nodes in `/archive/games`, its engine worker kit, the keys in a game's
+header and the relay its players play together through), an EiN whose module API is 0.15.77
 or later, which gives modules their Web Workers, and a browser with WebGL 2. As an administrator,
 open **Settings → Modules**, choose **Install**, and give
 `https://github.com/mattiasrunge/ein-module-duke3d` under **From a repository**.
@@ -48,7 +48,8 @@ The games are on the **Games** page, under Browse in the sidebar, a card each.
 The module comes with no games. Until there is one, the Games page offers the
 free one under **Free to fetch**, with a **Fetch** button for an administrator
 (EiN lets only the administrator fetch from the internet) that downloads it,
-checks it against the release's SHA-256 and puts it in a folder of its own:
+checks it against the release's SHA-256 and makes it a game of its own,
+`/archive/games/shareware`:
 
 - **Duke Nukem 3D (shareware)**: L.A. Meltdown, the first episode of Duke Nukem
   3D 1.3D, which 3D Realms let anyone play and give away free of charge. Its
@@ -156,10 +157,10 @@ someone without an account here: they open it in their browser and play the
 game, alone or in a game hosted of it, joined at the frame's foot or from
 **Multiplayer**, as Visitor until they choose a name in **Options → Player
 Setup**. Nothing of theirs is kept. It is the games module's share link (its
-documentation has the rest); `duke3d-games <folder>` lists the game in that
-folder alone, which is all they read.
+documentation has the rest); `duke3d-games <path>` lists the game at that
+path in `/archive/games` alone, which is all they read.
 
-Everyone in a game plays the same game folder, so the same GRP, maps and CON
+Everyone in a game plays the same game, so the same GRP, maps and CON
 files. The packs are the installation's, the same for everyone signed in; a
 share link's visitor plays without them, which only changes how the game looks
 and sounds to them.
@@ -178,12 +179,12 @@ Without an account, saves and settings last only as long as the page.
 
 ## Add your own games
 
-A game is a folder with a base GRP in it, as Duke's directory was: `DUKE3D.GRP`,
-or any `duke3d*.grp`. Drop the GRP by itself anywhere on the Games page and it
-is put in a folder of its own, named after the file; drop a folder with a
-`DUKE3D.GRP` in it and it is uploaded as it is, GRP and all, under the folder's
-name. Either appears as a card. The game reads everything in its folder, under
-lower-case names, as it read its directory on DOS.
+A game is a `game` node in `/archive/games` with a base GRP in it, as Duke's
+directory was: `DUKE3D.GRP`, or any `duke3d*.grp`. Drop the GRP by itself
+anywhere on the Games page and it becomes a game of its own, named after the
+file; drop a folder with a `DUKE3D.GRP` in it and its files become a game, GRP
+and all, named as the folder. Either appears as a card. The game reads every
+file in it, under lower-case names, as it read its directory on DOS.
 
 The Games page's **?** (**How to add games**) says the same in short
 (`etc/games.d/help.md`).
@@ -197,8 +198,7 @@ The Games page's **?** (**How to add games**) says the same in short
 ### Where your copy keeps its GRP
 
 Only the GRP is needed, and `DUKE.RTS` if your copy has one beside it (the
-voices of Remote Ridicule). Drop the GRP, then `DUKE.RTS` into the game's
-folder, or put them in a folder named for the game, `atomic` say, and drop the
+voices of Remote Ridicule). Drop the GRP, then `DUKE.RTS` into the game, or put them in a folder named for the game, `atomic` say, and drop the
 folder. Leave the rest behind, a copy's DOSBox, manuals, installers and
 launchers, which the game never reads and would only be uploaded with it.
 
@@ -217,22 +217,28 @@ launchers, which the game never reads and would only be uploaded with it.
   ```
 
 The list says which edition a GRP is when it knows its size; one it does not
-know, a modified GRP say, still plays and is listed under its folder's name.
+know, a modified GRP say, still plays and is listed under its game's name.
 
 ### User maps
 
 A user map, a `.map` file made with BUILD for Duke Nukem 3D, dropped on the
-Games page goes into a game's folder, beside its GRP; the page asks which game
+Games page goes into a game, beside its GRP; the page asks which game
 when there is more than one. **Play on a map** then offers it, by its name
 without `.map`. The shareware episode plays no user maps, as Duke's shareware
 never did, so give a map to the whole game.
 
-The games are kept in `/groups/users/duke3d`, the household's shared folder, so
-everyone with an account plays the same ones and may add to them, and they stay
-when the module is updated or installed again. The folder's `processing`
-attribute is empty, so EiN's media pipelines leave it alone. **Delete game**, in
+The games are kept in `/archive/games`, a `game` node each whose `module` is
+`duke3d`, so everyone with an account plays the same ones and may add to them,
+and they stay when the module is updated or installed again; the games module
+keeps them out of EiN's media work. Its title, genre, year, developer, platform
+and players are kept on the node, which search finds it by. **Delete game**, in
 the ⋮ menu of the game's page, deletes it for everyone; the free one is offered
 again once it is gone.
+
+An installation that keeps its games in `/groups/users/duke3d`, a folder for
+each, has them moved at the module's next setup (`setup.sh`): each folder with a
+base GRP becomes a game by its own name, so its saves and its favourites stay
+its own, the packs move to the module's data folder, and the folder goes.
 
 In EiN's terminal, `duke3d-games` lists the games with their titles, GRPs, files
 and user maps, and the free one when it is not fetched yet; `games-list` lists
@@ -276,8 +282,9 @@ players have made for Duke Nukem 3D, with what each is, who made it and its size
 
 Nothing is fetched until someone chooses to: **Fetch** (an administrator's, as
 EiN lets only the administrator fetch from the internet) downloads a pack from
-its makers' own site, checks it against its SHA-256 and keeps it in the games
-folder's `.packs`, and **Remove** deletes it. Every game loads the packs
+its makers' own site, checks it against its SHA-256 and keeps it in the
+module's data folder, `/var/lib/games/duke3d/packs`, which everyone reads and
+only the administrator writes, and **Remove**, an administrator's too, deletes it. Every game loads the packs
 fetched, from the next time it starts, in the order listed, read from EiN as the
 game asks for their files. Each pack's definitions, what its files replace, are
 loaded as modules of their own, so packs do not hide each other's. In EiN's
@@ -289,8 +296,9 @@ terminal `duke3d-packs` lists them and `duke3d-fetch <pack>` (`sc55`, `psx`,
 | Path                                                                                               | What it is for                                                                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mod.json`                                                                                         | The manifest: the games module it needs, the route of a game's page, and the engine worker.                                                                                                                                                                                                                                                                                                              |
-| `etc/games.d/games.json`                                                                           | What the games module knows of the module: its title, icon and route, its list and fetch commands, its games folder, and the files it takes when dropped.                                                                                                                                                                                                                                                |
+| `etc/games.d/games.json`                                                                           | What the games module knows of the module: its title, icon and route, its list command, its free game, and the files it takes when dropped.                                                                                                                                                                                                                                                              |
 | `etc/games.d/help.md`                                                                              | How to add games and user maps, which the Games page's **?** shows.                                                                                                                                                                                                                                                                                                                                      |
+| `setup.sh`                                                                                         | Moves the games kept in `/groups/users/duke3d` into `/archive/games`, and the packs into the data folder, once.                                                                                                                                                                                                                                                                                          |
 | `ui/pages/game.tsx`                                                                                | A game's page, `/games/duke3d/<game>`: the games module's page for a game, with the module's adapter.                                                                                                                                                                                                                                                                                                    |
 | `ui/adapter.ts`                                                                                    | The adapter the games module plays the games with: lists them, starts one, and names the saves kept.                                                                                                                                                                                                                                                                                                     |
 | `ui/duke3d/engine.ts`                                                                              | Starts a game in the engine worker: its build, its GRP read as the game asks, its other files and the saves whole, and the keys and mouse as it takes them.                                                                                                                                                                                                                                              |
@@ -303,10 +311,10 @@ terminal `duke3d-packs` lists them and `duke3d-fetch <pack>` (`sc55`, `psx`,
 | `ui/duke3d/touch.ts`                                                                               | The controls on a touch screen: the d-pad and buttons beside the game, pressing the player's keys, and how far a finger dragged over it turns.                                                                                                                                                                                                                                                           |
 | `bin/duke3d-games`                                                                                 | Lists the games with their titles, title screens, GRPs, files and user maps, and the free one not fetched yet, for the Games page and a game's page.                                                                                                                                                                                                                                                     |
 | `lib/games.ts`, `lib/api.ts`                                                                       | Where the games are, the editions known by their GRP, the free game offered, and the shape `duke3d-games` answers in.                                                                                                                                                                                                                                                                                    |
-| `lib/catalog.ts`                                                                                   | Reads the games folder: each game's GRP, files and user maps, and what `duke3d-games` says of it.                                                                                                                                                                                                                                                                                                        |
+| `lib/catalog.ts`                                                                                   | Reads the module's game nodes: each game's GRP, files and user maps, and what `duke3d-games` says of it.                                                                                                                                                                                                                                                                                                 |
 | `lib/levels.ts`, `lib/grp.ts`                                                                      | A game's levels and their titles, from its GRP's CON files, the maps it is started and hosted on; and reading a GRP's files.                                                                                                                                                                                                                                                                             |
 | `lib/cover.ts`                                                                                     | Decodes a game's title screen out of its GRP, reading only the parts it needs, as a PNG, the game's `coverPhoto`.                                                                                                                                                                                                                                                                                        |
-| `bin/duke3d-fetch`                                                                                 | Fetches an add-on pack into the packs folder, checked against its SHA-256; `games-fetch` fetches the free game the drop-in offers.                                                                                                                                                                                                                                                                       |
+| `bin/duke3d-fetch`                                                                                 | Fetches an add-on pack into the data folder, checked against its SHA-256; `games-fetch` fetches the free game the drop-in offers.                                                                                                                                                                                                                                                                        |
 | `bin/duke3d-packs`, `lib/packs.ts`, `assets/packs/`                                                | The add-on packs the module offers, where each is fetched from, and which are fetched.                                                                                                                                                                                                                                                                                                                   |
 | `ui/duke3d/packs.tsx`                                                                              | Packs, the dialog ⋮ opens on a game's page: the packs, Fetch and Remove.                                                                                                                                                                                                                                                                                                                                 |
 | `engine/files/source/build/src/einlayer.cpp`                                                       | EDuke32's platform layer for the engine worker, in place of SDL's: WebGL 2 on the worker's canvas, the video modes, keys, characters, mouse and wheel, and the waits for its ticks.                                                                                                                                                                                                                      |
@@ -348,7 +356,7 @@ reload the browser; after a change to `mod.json`, `mod setup duke3d`. A file in
 `assets/` is read as it is.
 
 The smoke test wants a running EiN with the games module, this one and a game
-(`--game`, the shareware episode's folder when not given), Google Chrome, and
+(`--game`, by its id, the shareware episode when not given), Google Chrome, and
 Node 22 or later:
 
     EIN_PASSWORD=... CHROME=/usr/bin/google-chrome node test/smoke.mjs --out /some/directory

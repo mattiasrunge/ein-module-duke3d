@@ -4,16 +4,15 @@ import { formatBytes, shq } from '@ein/ui/lib';
 import { currentUser, execCommand, notify } from '@ein/ui/signals';
 import { useCallback, useEffect, useState } from 'react';
 import type { Game, Pack } from '../../lib/api.ts';
-
-/** Where the packs fetched are (`lib/packs.ts`). */
-const PACKS = '/groups/users/duke3d/.packs';
+import { PACKS } from '../../lib/packs.ts';
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 /**
  * Packs, which ⋮ on a game's page opens: the add-on packs the module offers (`duke3d-packs`), what
- * each is and its size, and whether it is fetched; Fetch for an administrator, whom only fetching
- * from the internet is for, and Remove. Every game loads the packs fetched, from its next start on.
+ * each is and its size, and whether it is fetched; Fetch and Remove for an administrator, whom only
+ * fetching from the internet and the module's data folder are for. Every game loads the packs
+ * fetched, from its next start on.
  */
 export function PacksDialog({ opened, onClose }: { game: Game; opened: boolean; onClose(): void }) {
   const admin = currentUser.value?.admin === true;
@@ -54,7 +53,7 @@ export function PacksDialog({ opened, onClose }: { game: Game; opened: boolean; 
                 {pack.fetched && <Badge size='sm' variant='light' color='green'>Fetched</Badge>}
               </Group>
               {pack.fetched
-                ? (
+                ? admin && (
                   <Button
                     size='xs'
                     variant='subtle'
