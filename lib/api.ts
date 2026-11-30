@@ -17,11 +17,17 @@ export type InstalledGame = {
   detail: string;
   /** What the game is, for a game the module knows, shown under its title on its page. */
   description?: string;
-  /** Its title screen, read out of its GRP, as a PNG `data:` URL; none when the GRP has none. */
+  /**
+   * Its picture, `coverPath` once it is there: its title screen, read out of its GRP and written
+   * there as a PNG the first time it is listed, or a frame taken on its page since; none when the GRP
+   * has none.
+   */
   cover?: string;
+  /** `coverPhoto` in its folder, where its picture is kept. */
+  coverPath: string;
   /** The game's GRP, `duke3d.grp` or another `duke3d*.grp`, as named in the folder. */
   grp: string;
-  /** Every file in the folder, the GRP among them: the game loads them all, as Duke did from its directory. */
+  /** Every file in the folder but its cover, the GRP among them: the game loads them all, as Duke did from its directory. */
   files: string[];
   /** Bytes, the files together. */
   size: number;

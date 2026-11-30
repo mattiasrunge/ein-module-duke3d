@@ -1,5 +1,6 @@
+import { coverPathOf, keepCover } from '@games/cover';
 import { offeredGames } from '@games/offers';
-import type { Command, NodeAttrs } from '@ein/client';
+import { type Command, COVER_LINK_NAME, type NodeAttrs } from '@ein/client';
 import type { Game, InstalledGame } from './api.ts';
 import { coverOf } from './cover.ts';
 import { byRank, descriptionOf, GAMES, GRP_FILE, isShareware, MAP_FILE, titleOf } from './games.ts';
@@ -13,7 +14,11 @@ const sizeText = (bytes: number): string =>
 async function readGame(cmd: Command, name: string): Promise<InstalledGame | undefined> {
   const path = `${GAMES}/${name}`;
   const children = await cmd.sys.vfs.children<NodeAttrs & { size?: number }>(cmd.access, path).catch(() => []);
-  const files = children.filter((child) => child.node.type !== 'directory').map((child) => ({ name: child.name, size: child.node.attrs.size ?? 0 }));
+  // Its cover is the module's, not the game's.
+  const files = children.filter((child) => child.node.type !== 'directory' && child.name !== COVER_LINK_NAME).map((child) => ({
+    name: child.name,
+    size: child.node.attrs.size ?? 0,
+  }));
   // The game plays the first base GRP by name (`-gamegrp`); the list names the folder by it.
   const grp = files.filter((file) => GRP_FILE.test(file.name)).sort((a, b) => a.name.localeCompare(b.name))[0];
   if (!grp) return undefined;
@@ -24,7 +29,7 @@ async function readGame(cmd: Command, name: string): Promise<InstalledGame | und
     ? []
     : files.map((file) => MAP_FILE.exec(file.name)?.[1]).filter((map): map is string => map !== undefined && !levels.some((level) => level.map === map.toLowerCase())).sort();
   const maps = [...levels.map((level) => level.map), ...userMaps];
-  const cover = await coverOf(cmd, `${path}/${grp.name}`).catch(() => undefined);
+  const cover = await keepCover(cmd, path, () => coverOf(cmd, `${path}/${grp.name}`));
   const mapsText = userMaps.length === 0 ? '' : userMaps.length === 1 ? ' · 1 user map' : ` · ${userMaps.length} user maps`;
   const title = titleOf(name, grp.size);
   const description = descriptionOf(title);
@@ -36,6 +41,7 @@ async function readGame(cmd: Command, name: string): Promise<InstalledGame | und
     detail: `${grp.name} · ${sizeText(size)}${mapsText}`,
     ...(description ? { description } : {}),
     ...(cover ? { cover } : {}),
+    coverPath: coverPathOf(path),
     grp: grp.name,
     files: files.map((file) => file.name).sort(),
     size,

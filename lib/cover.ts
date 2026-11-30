@@ -5,17 +5,18 @@
  */
 
 import type { Command } from '@ein/client';
-import { pngDataUrl } from '@games/png';
+import type { Picture } from '@games/cover';
+import { encodePng } from '@games/png';
 import { int16, int32, withGrp } from './grp.ts';
 
 /** The title screen's tile in Duke Nukem 3D's art: Duke on the mushroom cloud (`BETASCREEN`, names.h). */
 const TITLE_TILE = 2493;
 
 /**
- * The title screen of the game whose GRP is at `path`, in the title's own colours, as a PNG `data:`
- * URL; undefined when the file is no GRP or has no such picture.
+ * The title screen of the game whose GRP is at `path`, in the title's own colours, as a PNG;
+ * undefined when the file is no GRP or has no such picture.
  */
-export async function coverOf(cmd: Command, path: string): Promise<string | undefined> {
+export async function coverOf(cmd: Command, path: string): Promise<Picture | undefined> {
   return await withGrp(cmd, path, async ({ files, read }) => {
     // The title's palette, `titlepal`, is the third of those after LOOKUP.DAT's colour lookups: their
     // number in a byte, then each one's index and its 256 entries, then the water's, the slime's and
@@ -53,7 +54,7 @@ export async function coverOf(cmd: Command, path: string): Promise<string | unde
           rgba[to + 3] = 255;
         }
       }
-      return await pngDataUrl(width, height, rgba);
+      return { bytes: await encodePng(width, height, rgba), mimetype: 'image/png' };
     }
     return undefined;
   });
