@@ -17,6 +17,8 @@ export type InstalledGame = {
   detail: string;
   /** What the game is, for a game the module knows, shown under its title on its page. */
   description?: string;
+  /** Its genre on the Games page: `Shooter`, as libretro's database names Duke Nukem 3D's. */
+  genre: 'Shooter';
   /**
    * Its picture, `coverPath` once it is there: its title screen, read out of its GRP and written
    * there as a PNG the first time it is listed, or a frame taken on its page since; none when the GRP
@@ -50,6 +52,8 @@ export type OfferedGame = {
   id: string;
   title: string;
   state: 'offered';
+  /** Its genre on the Games page, as its offer in the drop-in says it. */
+  genre?: string;
   /** What it is, and the bytes fetching it downloads. */
   about: string;
   download: number;

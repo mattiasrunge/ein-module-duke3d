@@ -39,6 +39,7 @@ async function readGame(cmd: Command, name: string): Promise<InstalledGame | und
     state: 'installed',
     path,
     detail: `${grp.name} · ${sizeText(size)}${mapsText}`,
+    genre: 'Shooter',
     ...(description ? { description } : {}),
     ...(cover ? { cover } : {}),
     coverPath: coverPathOf(path),
