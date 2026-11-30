@@ -49,9 +49,18 @@ const SNAPSHOT_FILE = 'latejoin.esv';
  * The hosted game, as the host's engine starts it: Duke's volume and level from 0 (a user map is
  * volume 0, level 7), its game type (`ud.m_coop`), the user map's file when it is one, how many
  * may play, and its bots, when it has them: their skill (`Net_SeatBots`'s, 0 to 3) and how
- * many play, they among them, while nobody else has joined.
+ * many play, they among them, while nobody else has joined; and what ends its DukeMatch levels,
+ * when its host set it: the frags a player reaches and the minutes played, 0 for none.
  */
-export type Hosted = { volume: number; level: number; mode: number; file?: string; maxPlayers: number; bots?: { skill: number; fill: number } };
+export type Hosted = {
+  volume: number;
+  level: number;
+  mode: number;
+  file?: string;
+  maxPlayers: number;
+  bots?: { skill: number; fill: number };
+  limits?: { frags: number; minutes: number };
+};
 
 /** What the transport tells another player. */
 type Control =

@@ -36,6 +36,7 @@
         { "value": "damn-im-good", "label": "Damn I'm Good" }
       ]
     },
+    "limits": { "frags": true, "minutes": true, "modes": ["dukematch", "dukematch-nospawn", "team"] },
     "maxPlayers": 8,
     "defaultPlayers": 4,
     "defaultMaps": ["e1l1"],

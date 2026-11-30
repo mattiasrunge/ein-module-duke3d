@@ -29,11 +29,12 @@ export type DukeStart = {
 /** The user map's level: Duke's User Map, volume 1, level 8, which plays `boardfilename`. */
 const USER_MAP = { volume: 0, level: 7 };
 
-/** The hosted game `server`, as its host's engine starts it: on one of the game's `levels`, or on a user map; with its bots. */
+/** The hosted game `server`, as its host's engine starts it: on one of the game's `levels`, or on a user map; with its bots and its limits. */
 export function hostedOf(levels: Level[], server: ServerInfo): Hosted {
   const map = server.map.toLowerCase();
   const level = levels.find((level) => level.map === map);
   const at = level ? { volume: level.volume, level: level.level } : { ...USER_MAP, file: `${map}.map` };
   const bots = server.bots && { skill: SKILLS[server.bots.skill] ?? 0, fill: server.bots.fill };
-  return { ...at, mode: MODES[server.mode] ?? 0, maxPlayers: server.maxPlayers, ...(bots ? { bots } : {}) };
+  const limits = server.limits && { frags: server.limits.frags ?? 0, minutes: server.limits.minutes ?? 0 };
+  return { ...at, mode: MODES[server.mode] ?? 0, maxPlayers: server.maxPlayers, ...(bots ? { bots } : {}), ...(limits ? { limits } : {}) };
 }

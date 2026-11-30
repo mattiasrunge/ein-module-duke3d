@@ -15,8 +15,9 @@
 
 // game_ein.cpp -- what EiN's engine worker asks of the game itself, between
 // its ticks: whether a menu or the console is up and its settings written;
-// the user map a hosted game is played on; and a new player's settings, for
-// one who has no eduke32.cfg yet.
+// the user map a hosted game is played on, and the frag and time limits that
+// end its DukeMatch levels; and a new player's settings, for one who has no
+// eduke32.cfg yet.
 
 #include "duke3d.h"
 #include "osd.h"
@@ -43,6 +44,61 @@ extern "C" EMSCRIPTEN_KEEPALIVE void ein_write_config(void)
 extern "C" EMSCRIPTEN_KEEPALIVE void ein_board(const char *file)
 {
     Bstrncpyz(boardfilename, file, BMAX_PATH);
+}
+
+// The minutes a hosted DukeMatch's levels are played, 0 for no end; its frag
+// limit is ud.fraglimit. The host's game sets both as it starts the hosted game
+// (menus.cpp).
+int32_t g_einTimeLimit;
+
+// Whether the level's map is defined and the game has its file.
+static int G_EinHasLevel(int volume, int level)
+{
+    char const *const file = g_mapInfo[volume * MAXLEVELS + level].filename;
+
+    return file != NULL && testkopen(file, 0);
+}
+
+// The host ends the level for everyone once a player's frags reach the frag
+// limit or it has been played the time limit's minutes, as an exit ends it, and
+// the netcode tells the others (Net_SendEol): onto the episode's next level, the
+// first after its last, and a user map again (G_EndOfLevel). In a DukeMatch
+// alone, after every game tic of the host's.
+void G_EinMatchLimits(void)
+{
+    auto &host = *g_player[myconnectindex].ps;
+
+    if ((g_gametypeFlags[ud.coop] & (GAMETYPE_COOP | GAMETYPE_LMS)) || (host.gm & MODE_EOL))
+        return;
+
+    int const timeUp = g_einTimeLimit > 0 && host.player_par >= g_einTimeLimit * 60 * REALGAMETICSPERSEC;
+    int fragsUp = 0;
+
+    for (int TRAVERSE_CONNECT(i))
+        if (ud.fraglimit > 0 && g_player[i].ps->frag - g_player[i].ps->fraggedself >= ud.fraglimit)
+            fragsUp = 1;
+
+    if (!timeUp && !fragsUp)
+        return;
+
+    LOG_F(INFO, "[eol] %s limit reached", fragsUp ? "frag" : "time");
+
+    for (int TRAVERSE_CONNECT(i))
+        g_player[i].ps->gm = MODE_EOL;
+
+    if (!G_HaveUserMap())
+    {
+        // The first level from the next on whose map the game has: the
+        // shareware episode's CON names levels its GRP lacks.
+        int next = ud.from_bonus ? ud.from_bonus : ud.level_number + 1;
+
+        while (next < MAXLEVELS && !G_EinHasLevel(ud.volume_number, next))
+            next++;
+
+        ud.level_number = ud.m_level_number = next < MAXLEVELS ? next : 0;
+    }
+
+    ud.from_bonus = 0;
 }
 
 static void G_EinMapKey(int function, char const *key1, char const *key2)
