@@ -13,7 +13,6 @@
   "imports": {
     "@duke3d/api": "./lib/api.ts",
     "@duke3d/catalog": "./lib/catalog.ts",
-    "@duke3d/games": "./lib/games.ts",
     "@duke3d/packs": "./lib/packs.ts"
   },
   "ui": {

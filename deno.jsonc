@@ -7,7 +7,6 @@
   "imports": {
     "@duke3d/api": "./lib/api.ts",
     "@duke3d/catalog": "./lib/catalog.ts",
-    "@duke3d/games": "./lib/games.ts",
     "@duke3d/packs": "./lib/packs.ts",
     "@ein/ui/components": "../../src/builtin/ui/src/client/components/mod.ts",
     "@ein/ui/hooks": "../../src/builtin/ui/src/client/hooks/mod.ts",
@@ -28,6 +27,7 @@
     "@games/offers": "../games/lib/offers.ts",
     "@games/page": "../games/ui/page.tsx",
     "@games/png": "../games/lib/png.ts",
+    "@games/relay": "../games/lib/relay.ts",
     "@games/wasm-server": "../games/lib/wasm-server.ts",
     "@games/worker": "../games/ui/worker.ts",
     "@hello-pangea/dnd": "npm:@hello-pangea/dnd@^18.0.1",
