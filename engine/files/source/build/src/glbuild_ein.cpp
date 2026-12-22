@@ -1931,6 +1931,10 @@ static void APIENTRY glein_TexSubImage2D(GLenum target, GLint level, GLint xoffs
                                glein_pixels(width, height, format, pixels));
 }
 
+static texcompress_t glein_texcompress;
+
+texcompress_t glbuild_ein_texcompress(void) { return glein_texcompress; }
+
 static void APIENTRY glein_CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height,
                                                 GLint border, GLsizei imageSize, const void *data)
 {
@@ -2463,6 +2467,11 @@ void glbuild_ein_init(void)
     glein_resetLayerVao();
 
     glein_makeBuiltin();
+
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE const context = emscripten_webgl_get_current_context();
+    glein_texcompress = emscripten_webgl_enable_extension(context, "WEBGL_compressed_texture_s3tc") ? TEXCOMPRESS_S3TC
+                      : emscripten_webgl_enable_extension(context, "WEBGL_compressed_texture_etc")  ? TEXCOMPRESS_ETC2
+                                                                                                    : TEXCOMPRESS_NONE;
 
     glein_batch.reserve(GLEIN_MAXBATCH);
 

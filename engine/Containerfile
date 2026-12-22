@@ -32,6 +32,28 @@ RUN cd /src/source/audiolib/src \
     58929e591814b7fe63a89b55e4d15c4446b4ed9a6a568b70f6fa07cf8a08d7d7 dbopl.cpp \
     c4bf51c3914de163d53f06026a9ecde74e0b558362bbe7ce86298f1f69c57e72 dbopl.h | sha256sum -c -
 
+# The encoders texcompress_ein.cpp compresses hi-res textures with, pinned: S3TC by Sean Barrett's and
+# Fabian Giesen's stb_dxt (public domain or MIT), ETC2 by Bartosz Taudul's etcpak (BSD-3-Clause).
+ARG STB_COMMIT=21866938dc8288aec83f31bb02e655a0d3847cd7
+ARG ETCPAK_COMMIT=c1339e71a19687ea02536c491ec6fc8493c58e80
+RUN curl -fsSL -o /src/source/build/include/stb_dxt.h https://raw.githubusercontent.com/nothings/stb/${STB_COMMIT}/stb_dxt.h \
+  && echo '8f1a6cc3af7057679a36d32915aff15894521170bcdf95f47c101fdbb1f90500  /src/source/build/include/stb_dxt.h' | sha256sum -c - \
+  && mkdir /src/source/build/src/etcpak && cd /src/source/build/src/etcpak \
+  && for file in LICENSE.txt Dither.hpp ForceInline.hpp Math.hpp ProcessCommon.hpp ProcessRGB.cpp ProcessRGB.hpp Tables.cpp Tables.hpp Vector.hpp; do \
+    curl -fsSLO https://raw.githubusercontent.com/wolfpld/etcpak/${ETCPAK_COMMIT}/$file || exit 1; \
+  done \
+  && printf '%s  %s\n' \
+    1de8a55cc43c86e8d58e3272f4e2b4e24107a4a571bbd1ee2ec00c4dbd4245e2 LICENSE.txt \
+    731f74b3b15fa15ecd9bfc0bd4220a2b1fd3b66152ea200304f7d728a5e171b4 Dither.hpp \
+    7a1b318b27670c71d78d593373802d106fe658d643951ac7836a553537c033ea ForceInline.hpp \
+    6bffd0fedf9ca1cc621750e94e5e69bd332c76309c0181ce689a708a3ef4ea3b Math.hpp \
+    1be53784d85d2b0e2846e7a1c2ed7c66f46a2523f266316582ca0d92c4ee37d8 ProcessCommon.hpp \
+    9974439966a41a9223092004bc82bcca4447f121d4a275177dc8ad3c7a83129c ProcessRGB.cpp \
+    c291ca8fa1478ff02b5a28645eae6a493a5351bc33416764236a86074568dce2 ProcessRGB.hpp \
+    630b96a4136b483f924e25871ce39c7bbb3eae259942f5ae0c7cd391458fc351 Tables.cpp \
+    1d1c28b19a67ae071e0a927a770ee55e24df5c9aba806fef119c003026fe7e18 Tables.hpp \
+    8adbe77c4a33c500395fa2802b2c144128e4704c349c02b914bee3d195ad9d42 Vector.hpp | sha256sum -c -
+
 # Polymost on WebGL 2 through glbuild_ein.cpp and GLSL ES 3.00 shaders (webgl.patch), and the build
 # for the engine worker (ein.patch); the files these add are in files/.
 COPY webgl.patch ein.patch /
@@ -44,7 +66,8 @@ WORKDIR /src
 COPY build.sh /
 RUN mkdir -p /out \
   && sh /build.sh /out \
-  && echo "EDuke32 for WebAssembly (DigitalCyberSoft/eduke32-wasm) ${EDUKE32_COMMIT} with webgl.patch, ein.patch and files/, DOSBox ${DOSBOX_COMMIT} dbopl, emsdk 6.0.13" > /out/eduke32-build.txt
+  && echo "EDuke32 for WebAssembly (DigitalCyberSoft/eduke32-wasm) ${EDUKE32_COMMIT} with webgl.patch, ein.patch and files/, DOSBox ${DOSBOX_COMMIT} dbopl, stb ${STB_COMMIT} stb_dxt, etcpak ${ETCPAK_COMMIT}, emsdk 6.0.13" > /out/eduke32-build.txt \
+  && cp /src/source/build/src/etcpak/LICENSE.txt /out/etcpak-LICENSE.txt
 
 FROM scratch
 COPY --from=build /out/ /

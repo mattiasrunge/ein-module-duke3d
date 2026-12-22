@@ -33,6 +33,8 @@ uniform float u_fogEnabled;
 
 uniform float u_useColorOnly;
 uniform float u_usePalette;
+//a true-colour texture's colours made grey (x) and inverted (y), each 0 or 1
+uniform vec2 u_textureEffect;
 uniform vec4 u_npotEmulation;
 uniform float u_shadeInterpolate;
 
@@ -67,6 +69,8 @@ uniform vec4 u_colorCorrection;
 //alpha test reference: a fragment at or below it is discarded; negative when the test is off
 uniform float u_alphaRef;
 const vec2 c_vec2_zero_one = vec2(c_zero, c_one);
+//the greyscale of hictinting_applypixcolors (hightile.cpp)
+const vec3 c_vec3_grey = vec3(0.3, 0.59, 0.11);
 const vec4 c_vec4_luma_709 = vec4(0.2126, 0.7152, 0.0722, 0.0);
 
 void main()
@@ -88,6 +92,8 @@ void main()
     palettedColor.rgb = mix(palettedColor.rgb, palettedColorNext.rgb, shadeFrac*u_shadeInterpolate);
     float fullbright = mix(u_usePalette*palettedColor.a, c_zero, u_useColorOnly);
     palettedColor.a = c_one-floor(color.r);
+    color.rgb = mix(color.rgb, vec3(dot(color.rgb, c_vec3_grey)), u_textureEffect.x);
+    color.rgb = mix(color.rgb, c_one-color.rgb, u_textureEffect.y);
     color = mix(color, palettedColor, u_usePalette);
 
 #ifdef POLYMOST1_EXTENDED

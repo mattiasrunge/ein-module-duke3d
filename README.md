@@ -276,9 +276,13 @@ players have made for Duke Nukem 3D, with what each is, who made it and its size
   the widescreen fixes', and so is its Polymer edition, which this build has no
   renderer for (`assets/packs/hrp-polymost.def` says what is loaded). A level
   reads 100 to 200 MB of it the first time in a browser, which keeps it for the
-  next starts, and the graphics card holds 300 to 400 MB of its textures. A level
-  takes about five seconds longer to load while its textures are decoded, the
-  first time in a browser a few minutes.
+  next starts. A level takes about three seconds longer to load while its
+  textures are decoded and compressed, the first time in a browser a few minutes.
+  The graphics card holds 40 to 60 MB of them, in blocks of 4 by 4 pixels: S3TC on
+  computers, ETC2 on phones and tablets, and 140 MB as they are where the browser
+  offers neither. The compression loses a little: `r_texcompr 0` and then
+  `restartvid` in the console draws them exactly, `r_texcompr 1` and `restartvid`
+  compresses them again.
 
 Nothing is fetched until someone chooses to: **Fetch** (an administrator's, as
 EiN lets only the administrator fetch from the internet) downloads a pack from
@@ -321,7 +325,8 @@ terminal `duke3d-packs` lists them and `duke3d-fetch <pack>` (`sc55`, `psx`,
 | `engine/files/source/audiolib/src/driver_ein.cpp`                                                  | The sound card: the mixer, the music in it, run as the worker asks for sound.                                                                                                                                                                                                                                                                                                                            |
 | `engine/files/source/duke3d/src/game_ein.cpp`                                                      | What the worker asks of the game itself: whether a menu or the console is up, its settings written, the files it writes handed to the page, the user map a hosted game is played on, and the end of its DukeMatch levels at their frag and time limits.                                                                                                                                                  |
 | `engine/files/source/build/src/glbuild_ein.cpp`, `engine/files/source/build/include/glbuild_ein.h` | The fixed-function OpenGL Polymost, the 2D drawing and the classic renderer use, on WebGL 2: matrix stacks, immediate mode and client arrays, fog and the alpha test, texture formats WebGL takes, and draws merged with only the changed state sent.                                                                                                                                                    |
-| `engine/files/source/build/src/polymost1Es3Vert.glsl`, `polymost1Es3Frag.glsl`                     | Polymost's shader in GLSL ES 3.00, reading the layer's matrices, colour, fog and alpha test.                                                                                                                                                                                                                                                                                                             |
+| `engine/files/source/build/src/texcompress_ein.cpp`, `texcompress_ein.h` in `include`              | Compresses hi-res textures and model skins as they are uploaded: S3TC by stb_dxt, ETC2 by etcpak, on WebAssembly SIMD.                                                                                                                                                                                                                                                                                   |
+| `engine/files/source/build/src/polymost1Es3Vert.glsl`, `polymost1Es3Frag.glsl`                     | Polymost's shader in GLSL ES 3.00, reading the layer's matrices, colour, fog and alpha test, and greying and inverting hi-res textures for the palettes that ask it.                                                                                                                                                                                                                                     |
 | `engine/files/platform/emscripten/ein-library.js`                                                  | The worker's calls the platform layer and the netcode make into JavaScript: the canvas, and the netcode's wire (`net.ts`).                                                                                                                                                                                                                                                                               |
 | `engine/webgl.patch`                                                                               | Builds Polymost on WebGL 2 through the layer: its shaders, the `r_glbatch` setting that turns merging off, and the frame drawn before it is shown.                                                                                                                                                                                                                                                       |
 | `engine/ein.patch`                                                                                 | The build for the engine worker (`EIN=1`), its exports, a new player's settings, frames paced by the worker's ticks, a GRP known by its size, music packs' OGG files, the AdLib music on DOSBox's DBOPL (`mus_al_core`), the NetDuke32 netcode on the worker's wire with the level a hosted game or a chosen level starts on and the hosted game's limits, and none of the fork's own multiplayer menus. |
@@ -341,8 +346,9 @@ Needs only docker with buildx, or podman; nothing is installed on the host.
 It builds `engine/Containerfile` and exports the result into `assets/` with the
 local exporter. The source of the committed `assets/eduke32.wasm` is
 DigitalCyberSoft's eduke32-wasm at the commit `engine/Containerfile` pins, with
-DOSBox's `dbopl.cpp` and `dbopl.h` at the commit it pins, `engine/webgl.patch`
-and `engine/ein.patch` applied and the files in `engine/files/` added, built with
+DOSBox's `dbopl.cpp` and `dbopl.h`, stb's `stb_dxt.h` and etcpak's ETC2 encoder at
+the commits it pins, `engine/webgl.patch` and `engine/ein.patch` applied and the
+files in `engine/files/` added, built with
 `make PLATFORM=EMSCRIPTEN EIN=1`.
 
 ## Developing
@@ -374,7 +380,10 @@ BUILD licence, which allows its use only free of charge: see `BUILDLIC.TXT`.
 Duke Nukem 3D's source is © 3D Realms and Apogee Software, EDuke32's © its
 authors (voidpoint), eduke32-wasm's © DigitalCyberSoft; their notices, and those
 of the libraries EDuke32 brings, are in the source the build fetches.
-`assets/eduke32.js` is Emscripten's runtime, under the MIT licence.
+The textures' encoders are stb_dxt, by Sean Barrett and Fabian Giesen (public
+domain or MIT), and etcpak, © Bartosz Taudul (BSD-3-Clause:
+`assets/etcpak-LICENSE.txt`). `assets/eduke32.js` is Emscripten's runtime, under
+the MIT licence.
 `assets/icon.svg` is the module's own drawing of a radiation
 trefoil. The module fetches and does not ship the game: the shareware episode is
 3D Realms', under its own licence, and Duke Nukem 3D is a trademark of Gearbox

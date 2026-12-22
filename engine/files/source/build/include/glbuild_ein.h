@@ -19,8 +19,13 @@
 
 #ifdef GLBUILD_EIN
 
+#include "texcompress_ein.h"
+
 // Points glad's functions at the layer, after gladLoadGLLoader on the current WebGL 2 context.
 void glbuild_ein_init(void);
+
+// The compression the graphics card samples, by the context's extensions: S3TC before ETC2.
+texcompress_t glbuild_ein_texcompress(void);
 
 // Draws what is batched: before the frame is shown.
 void glbuild_ein_flush(void);

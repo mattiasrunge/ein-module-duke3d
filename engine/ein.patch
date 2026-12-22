@@ -87,7 +87,7 @@ index eb931c3..15e5c99 100644
              LINKERFLAGS += -sEXPORTED_FUNCTIONS=_main,_malloc,_free,_Net_ReceiveFrame,_Net_PeerEvent,_Net_SetLocalIndex,_NetMenu_SetStatus,_NetMenu_SetLobby,_NetMenu_SetRoster,_NetMenu_SetGrpList,_NetMenu_SetProgress,_NetMenu_OnJoined,_Web_SetMute,_Net_SnapshotReady,_Web_ForceDesync,_Web_SetPredictMode,_Web_SetForensics,_Web_SetLocalBot,_Net_GetBotMask,_Net_GetSpawnTable,_Net_SetSpawnTable,_Web_TestAim,_Web_AimGapAng,_Web_AimGapHoriz,_Web_AimAtNearestPic,_Web_TestFire,_Web_TestDrive,_Web_PicAlive,_Web_NetProbe,_Web_SetStreamMode,_Web_SetMinPlayers,_Web_SetGametype
          endif
 diff --git a/GNUmakefile b/GNUmakefile
-index d3ede26..329df47 100644
+index d3ede26..8ea65a8 100644
 --- a/GNUmakefile
 +++ b/GNUmakefile
 @@ -238,7 +238,9 @@ engine_cflags :=
@@ -146,6 +146,18 @@ index d3ede26..329df47 100644
          # browser: the JS --js-library seam replaces the stub; native impl excluded
          duke3d_excl += net_transport_stub.cpp net_transport_native.cpp
      else ifeq (1,$(NETNATIVE))
+@@ -960,6 +977,11 @@ $(engine_obj)/a-c.$o: $(engine_src)/a-c.cpp | $(engine_obj)
+ 	$(COMPILE_STATUS)
+ 	$(RECIPE_IF) $(subst -O$(OPTLEVEL),-O2,$(subst $(ASAN_FLAGS),,$(COMPILER_CXX))) $(engine_cflags) -c $< -o $@ $(RECIPE_RESULT_COMPILE)
+ 
++# etcpak's SSE 4.1, on WebAssembly SIMD: every browser that draws WebGL 2 in a worker has it.
++ifeq (1,$(EIN))
++$(engine_obj)/texcompress_ein.$o: CUSTOMOPT += -msimd128 -msse4.1
++endif
++
+ $(engine_obj)/rev.$o: $(engine_src)/rev.cpp | $(engine_obj)
+ 	$(COMPILE_STATUS)
+ 	$(RECIPE_IF) $(COMPILER_CXX) $(engine_cflags) $(REVFLAG) -c $< -o $@ $(RECIPE_RESULT_COMPILE)
 diff --git a/source/audiolib/include/al_midi.h b/source/audiolib/include/al_midi.h
 index 664e9d2..497359b 100644
 --- a/source/audiolib/include/al_midi.h
@@ -610,7 +622,7 @@ index 4412b6e..b53b7f8 100644
  extern void (*keypresscallback)(int32_t,int32_t);
  extern void (*g_mouseCallback)(int32_t,int32_t);
 diff --git a/source/build/include/hightile.h b/source/build/include/hightile.h
-index 851d285..0acd9fd 100644
+index 851d285..7c222a5 100644
 --- a/source/build/include/hightile.h
 +++ b/source/build/include/hightile.h
 @@ -58,6 +58,7 @@ typedef struct texcachepic_t
@@ -621,6 +633,39 @@ index 851d285..0acd9fd 100644
  
  void hicinit(void);
  void hicsetpalettetint(int32_t palnum, char r, char g, char b, char sr, char sg, char sb, polytintflags_t effect);
+@@ -158,13 +159,30 @@ enum
+ #define GRAYSCALE_COEFF_GREEN 0.59
+ #define GRAYSCALE_COEFF_BLUE 0.11
+ 
++#ifdef EDUKE32_EIN
++// The greyscale and inversion of a tint with these flags are the shader's, so that the palettes that
++// have no other effect draw with palette 0's textures (u_textureEffect).
++# define HICTINT_SHADED(f) (((f) & HICTINT_PRECOMPUTED) ? 0 : ((f) & (HICTINT_GRAYSCALE | HICTINT_INVERT)))
++#else
++# define HICTINT_SHADED(f) 0
++#endif
++
++// The flags of a tint that are applied to its textures' pixels as they are loaded.
++#define HICTINT_LOADED(f) ((f) & ~HICTINT_SHADED(f))
++
+ static inline int32_t hicfxmask(size_t pal)
+ {
+-    return globalnoeffect ? 0 : (hictinting[pal].f & HICTINT_IN_MEMORY);
++    return globalnoeffect ? 0 : (HICTINT_LOADED(hictinting[pal].f) & HICTINT_IN_MEMORY);
+ }
+ static inline int32_t hicfxid(size_t pal)
+ {
+-    return globalnoeffect ? 0 : ((hictinting[pal].f & (HICTINT_GRAYSCALE | HICTINT_INVERT | HICTINT_COLORIZE)) | ((hictinting[pal].f & HICTINT_BLENDMASK) << 3));
++    int32_t const f = HICTINT_LOADED(hictinting[pal].f);
++    return globalnoeffect ? 0 : ((f & (HICTINT_GRAYSCALE | HICTINT_INVERT | HICTINT_COLORIZE)) | ((f & HICTINT_BLENDMASK) << 3));
++}
++// The effects of the palette's tint the shader applies.
++static inline int32_t hicfxshaded(size_t pal)
++{
++    return globalnoeffect ? 0 : HICTINT_SHADED(hictinting[pal].f);
+ }
+ 
+ #ifdef __cplusplus
 diff --git a/source/build/include/mdsprite.h b/source/build/include/mdsprite.h
 index 49a64f4..fc683ef 100644
 --- a/source/build/include/mdsprite.h
@@ -671,6 +716,22 @@ index 8185b33..676952a 100644
  /* Set MINIZ_HAS_64BIT_REGISTERS to 1 if operations on 64-bit integers are reasonably fast (and don't involve compiler generated calls to helper functions). */
  #define MINIZ_HAS_64BIT_REGISTERS 1
  #else
+diff --git a/source/build/include/polymost.h b/source/build/include/polymost.h
+index 66fe952..a019891 100644
+--- a/source/build/include/polymost.h
++++ b/source/build/include/polymost.h
+@@ -62,6 +62,11 @@ void polymost_updatePalette(void);
+ void polymost_useColorOnly(char useColorOnly);
+ void polymost_useDetailMapping(char useDetailMapping);
+ void polymost_useGlowMapping(char useGlowMapping);
++#ifdef EDUKE32_EIN
++// The effects (HICTINT_GRAYSCALE, HICTINT_INVERT) the shader applies to a true-colour texture's
++// colours before anything else, until set back to 0.
++void polymost_setTextureEffect(int32_t effect);
++#endif
+ void polymost_usePaletteIndexing(char usePaletteIndexing);
+ void polymost_setColorCorrection(vec4f_t const& colorCorrection);
+ 
 diff --git a/source/build/src/baselayer.cpp b/source/build/src/baselayer.cpp
 index 92df5b1..ebf692e 100644
 --- a/source/build/src/baselayer.cpp
@@ -894,7 +955,7 @@ index b7a09cd..facb519 100644
  
      for (ssize_t j = 0; j < MAXVOXMIPS; ++j)
 diff --git a/source/build/src/hightile.cpp b/source/build/src/hightile.cpp
-index fc24b6d..ffca812 100644
+index fc24b6d..1521c0d 100644
 --- a/source/build/src/hightile.cpp
 +++ b/source/build/src/hightile.cpp
 @@ -285,15 +285,8 @@ int32_t hicclearsubst(int32_t picnum, int32_t palnum)
@@ -926,7 +987,7 @@ index fc24b6d..ffca812 100644
 +
 +void hictinting_applypixcolors(coltype* tcol, int32_t count, uint8_t pal, bool no_rb_swap)
 +{
-+    polytintflags_t const effect = hicfxmask(pal);
++    polytintflags_t const effect = globalnoeffect ? 0 : (hictinting[pal].f & HICTINT_IN_MEMORY);
 +    polytint_t const& tint = hictinting[pal];
 +
 +    int32_t r = (!no_rb_swap && glinfo.bgra) ? tint.b : tint.r;
@@ -1178,7 +1239,7 @@ index 42897b8..4791123 100644
      zlibcompflags = getbits(16); //Actually 2 fields: 8:compmethflags, 8:addflagscheck
      do
 diff --git a/source/build/src/mdsprite.cpp b/source/build/src/mdsprite.cpp
-index 2341435..f90cae9 100644
+index 2341435..1770d98 100644
 --- a/source/build/src/mdsprite.cpp
 +++ b/source/build/src/mdsprite.cpp
 @@ -729,11 +729,13 @@ int32_t mdloadskin(md2model_t *m, int32_t number, int32_t pal, int32_t surf)
@@ -1195,11 +1256,41 @@ index 2341435..f90cae9 100644
  
          if (pal < (MAXPALOOKUPS - RESERVEDPALS))
              m->usesalpha = hasalpha;
+@@ -2185,6 +2187,9 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+     polymost_setClamp(0);
+     polymost_usePaletteIndexing(false);
+     polymost_setTexturePosSize({ 0.f, 0.f, 1.f, 1.f });
++#ifdef EDUKE32_EIN
++    polymost_setTextureEffect(hicfxshaded(globalpal));
++#endif
+ 
+ #ifdef GLBUILD_EIN
+     // A shadow is one silhouette of the flattened model, blurred (glbuild_ein.cpp), over the
+@@ -2507,6 +2512,9 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr)
+     glLoadIdentity();
+ 
+     polymost_setClamp(prevClamp);
++#ifdef EDUKE32_EIN
++    polymost_setTextureEffect(0);
++#endif
+     polymost_usePaletteIndexing(true);
+     polymost_resetVertexPointers();
+ 
 diff --git a/source/build/src/polymost.cpp b/source/build/src/polymost.cpp
-index 25eb88b..54122dc 100644
+index 25eb88b..c8a63d7 100644
 --- a/source/build/src/polymost.cpp
 +++ b/source/build/src/polymost.cpp
-@@ -33,7 +33,13 @@ int32_t r_detailmapping = 1;
+@@ -21,6 +21,9 @@ Ken Silverman's official web site: http://www.advsys.net/ken
+ #include "texcache.h"
+ #include "hash.h"
+ #include "glbuild_ein.h"
++#ifdef EDUKE32_EIN
++# include "texcompress_ein.h"
++#endif
+ 
+ #ifdef POLYMOST2
+ int32_t r_enablepolymost2 = 0;
+@@ -33,7 +36,13 @@ int32_t r_detailmapping = 1;
  #endif
  
  int32_t r_animsmoothing = 1;
@@ -1213,7 +1304,7 @@ index 25eb88b..54122dc 100644
  int32_t r_downsizevar = -1;
  int32_t r_drawpolyVertsBufferLength = 30000;
  int32_t r_flatsky = 1;
-@@ -45,7 +51,12 @@ int32_t r_polygonmode;     // 0:GL_FILL,1:GL_LINE,2:GL_POINT //FUK
+@@ -45,7 +54,12 @@ int32_t r_polygonmode;     // 0:GL_FILL,1:GL_LINE,2:GL_POINT //FUK
  int32_t r_polymostDebug;
  int32_t r_shadeinterpolate = 1;
  int32_t r_skyzbufferhack;
@@ -1226,7 +1317,7 @@ index 25eb88b..54122dc 100644
  int32_t r_usenewshading = 4;
  int32_t r_usesamplerobjects = 1;
  int32_t r_usetileshades = 1;
-@@ -128,7 +139,11 @@ struct glfiltermodes glfiltermodes[NUMGLFILTERMODES] = { { "GL_NEAREST",
+@@ -128,11 +142,20 @@ struct glfiltermodes glfiltermodes[NUMGLFILTERMODES] = { { "GL_NEAREST",
                                                           { "GL_LINEAR_MIPMAP_LINEAR",   GL_LINEAR_MIPMAP_LINEAR,   GL_LINEAR  } };
  
  int32_t glanisotropy = 16;
@@ -1238,7 +1329,294 @@ index 25eb88b..54122dc 100644
  
  #ifdef EDUKE32_GLES
  int32_t glusetexcompr = 2;
-@@ -2410,6 +2425,54 @@ uint8_t *gloadindexedtile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_t
+ int32_t glusetexcache = 0, glusememcache = 0;
++#elif defined EDUKE32_EIN
++// Hi-res textures and model skins are compressed as they are uploaded (texcompress_ein.h).
++int32_t glusetexcompr = 1;
++int32_t glusetexcache = 0, glusememcache = 0;
++static int32_t lastglpolygonmode = 0; //FUK
+ #elif defined __EMSCRIPTEN__
+ int32_t glusetexcompr = 0;
+ int32_t glusetexcache = 0, glusememcache = 0;
+@@ -224,6 +247,10 @@ static GLint polymost1UseDetailMappingLoc = -1;
+ static float polymost1UseDetailMapping = 0.f;
+ static GLint polymost1UseGlowMappingLoc = -1;
+ static float polymost1UseGlowMapping = 0.f;
++#ifdef EDUKE32_EIN
++static GLint polymost1TextureEffectLoc = -1;
++static int32_t polymost1TextureEffect = 0;
++#endif
+ static GLint polymost1NPOTEmulationLoc = -1;
+ static vec4f_t polymost1NPOTEmulation = { 0.f, 1.f, 0.f, 1.f };
+ static GLint polymost1RotMatrixLoc = -1;
+@@ -660,6 +687,9 @@ static void polymost_setCurrentShaderProgram(uint32_t programID)
+     polymost1UseColorOnlyLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_useColorOnly");
+     polymost1UseDetailMappingLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_useDetailMapping");
+     polymost1UseGlowMappingLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_useGlowMapping");
++#ifdef EDUKE32_EIN
++    polymost1TextureEffectLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_textureEffect");
++#endif
+     polymost1NPOTEmulationLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_npotEmulation");
+     polymost1RotMatrixLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_rotMatrix");
+     polymost1ShadeInterpolateLoc = glGetUniformLocation(polymost1CurrentShaderProgramID, "u_shadeInterpolate");
+@@ -679,6 +709,9 @@ static void polymost_setCurrentShaderProgram(uint32_t programID)
+     glUniform1f(polymost1UsePaletteLoc, polymost1UsePalette);
+     glUniform1f(polymost1UseDetailMappingLoc, polymost1UseDetailMapping);
+     glUniform1f(polymost1UseGlowMappingLoc, polymost1UseGlowMapping);
++#ifdef EDUKE32_EIN
++    glUniform2f(polymost1TextureEffectLoc, !!(polymost1TextureEffect & HICTINT_GRAYSCALE), !!(polymost1TextureEffect & HICTINT_INVERT));
++#endif
+     glUniform4f(polymost1NPOTEmulationLoc, polymost1NPOTEmulation.x, polymost1NPOTEmulation.y, polymost1NPOTEmulation.z, polymost1NPOTEmulation.w);
+     glUniformMatrix4fv(polymost1RotMatrixLoc, 1, false, polymost1RotMatrix);
+     glUniform1f(polymost1ShadeInterpolateLoc, polymost1ShadeInterpolate);
+@@ -849,6 +882,27 @@ void polymost_useGlowMapping(char useGlowMapping)
+     glUniform1f(polymost1UseGlowMappingLoc, polymost1UseGlowMapping);
+ }
+ 
++#ifdef EDUKE32_EIN
++void polymost_setTextureEffect(int32_t const effect)
++{
++    if (gl.currentShaderProgramID != polymost1CurrentShaderProgramID || effect == polymost1TextureEffect)
++        return;
++
++    polymost1TextureEffect = effect;
++    glUniform2f(polymost1TextureEffectLoc, !!(effect & HICTINT_GRAYSCALE), !!(effect & HICTINT_INVERT));
++}
++
++// The effects of palette `pal`'s tint the shader applies to `pth`: none to a picture made for the
++// palette, unless its tint says so, as texcache_fetch has it.
++static int32_t polymost_textureEffect(pthtyp const * const pth, int32_t const pal)
++{
++    if (!(pth->flags & PTH_HIGHTILE) || (pth->hicr && pth->hicr->palnum > 0 && !(hictinting[pal].f & HICTINT_APPLYOVERALTPAL)))
++        return 0;
++
++    return hicfxshaded(pal);
++}
++#endif
++
+ void polymost_npotEmulation(char npotEmulation, float factor, float xOffset)
+ {
+     if (gl.currentShaderProgramID != polymost1CurrentShaderProgramID || npotEmulation == polymost1NPOTEmulation.z)
+@@ -970,7 +1024,11 @@ void polymost_glinit()
+     //POGOTODO: require a max texture size >= 2048
+     tilesheetSize = glinfo.maxTextureSize;
+ 
+-#if (defined _MSC_VER) || (!defined BITNESS64)
++#ifdef EDUKE32_EIN
++    // Room for a game's art in a sheet or two of 16 MB each.
++    if (tilesheetSize > 4096)
++        tilesheetSize = 4096;
++#elif (defined _MSC_VER) || (!defined BITNESS64)
+     if (tilesheetSize > 8192)
+         tilesheetSize = 8192;
+ #endif
+@@ -980,7 +1038,9 @@ void polymost_glinit()
+ 
+     buildgl_resetSamplerObjects();
+ 
++#ifndef EDUKE32_EIN
+     vec2_t maxTexDimensions = { tilesheetSize, tilesheetSize };
++#endif
+     char allPacked = false;
+     static int numTilesheets = 0;
+     //POGO: only pack the tilesheets once
+@@ -1000,6 +1060,7 @@ void polymost_glinit()
+             ++numTilesheets;
+         } while (!allPacked && numTilesheets < MAXTILESHEETS);
+     }
++#ifndef EDUKE32_EIN
+     for (int i = 0; i < numTilesheets; ++i)
+     {
+         if (glIsTexture(tilesheetTexIDs[i])) continue;
+@@ -1014,6 +1075,7 @@ void polymost_glinit()
+     tilepacker_getTile(0, &blankTile);
+     buildgl_bindTexture(GL_TEXTURE_2D, tilesheetTexIDs[blankTile.tilesheetID]);
+     uploadtextureindexed(false, {(int32_t) blankTile.rect.u, (int32_t) blankTile.rect.v}, {2, 2}, (intptr_t) blankTex);
++#endif
+ 
+     if (!glIsBuffer(quadVertsID))
+         glGenBuffers(1, &quadVertsID);
+@@ -1672,6 +1734,54 @@ static void Polymost_DetermineTextureFormatSupport(void)
+ }
+ #endif
+ 
++#ifdef EDUKE32_EIN
++// `pic`, R, G, B, A, compressed for the graphics card, as `level` of the bound texture.
++static void polymost_sendcompressed(texcompress_t const kind, vec2_t const siz, coltype const * const pic, bool const alpha, int32_t const level)
++{
++    static GLenum const formats[][2] = { { 0, 0 },
++                                         { GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT },
++                                         { GL_COMPRESSED_RGB8_ETC2, GL_COMPRESSED_RGBA8_ETC2_EAC } };
++    static uint8_t *blocks;
++    static size_t blocksiz;
++
++    size_t const bytes = texcompress_size(siz.x, siz.y, alpha);
++    if (blocksiz < bytes)
++    {
++        blocks = (uint8_t *)Xrealloc(blocks, bytes);
++        blocksiz = bytes;
++    }
++
++    texcompress_encode(kind, (uint8_t const *)pic, siz.x, siz.y, alpha, blocks);
++    glCompressedTexImage2D(GL_TEXTURE_2D, level, formats[kind][alpha], siz.x, siz.y, 0, bytes, blocks);
++}
++
++// `pic` stretched from `siz` to `to`, a few pixels wider and higher, each pixel between its nearest
++// four; the caller frees it.
++static coltype *polymost_stretchpic(coltype const * const pic, vec2_t const siz, vec2_t const to)
++{
++    coltype *const out = (coltype *)Xmalloc((size_t)to.x * to.y * sizeof(coltype));
++
++    for (int y = 0; y < to.y; y++)
++    {
++        int const v = clamp((int)(((2 * y + 1) * (int64_t)siz.y * 128) / to.y) - 128, 0, (siz.y - 1) << 8);
++        coltype const *const row = &pic[(v >> 8) * siz.x], *const below = (v >> 8) + 1 < siz.y ? row + siz.x : row;
++
++        for (int x = 0; x < to.x; x++)
++        {
++            int const u = clamp((int)(((2 * x + 1) * (int64_t)siz.x * 128) / to.x) - 128, 0, (siz.x - 1) << 8);
++            int const left = u >> 8, right = min(left + 1, siz.x - 1), fu = u & 255, fv = v & 255;
++            auto const mixed = [&](uint8_t coltype::*c) {
++                return (uint8_t)(((row[left].*c * (256 - fu) + row[right].*c * fu) * (256 - fv)
++                                  + (below[left].*c * (256 - fu) + below[right].*c * fu) * fv + 32768) >> 16);
++            };
++            out[y * to.x + x] = { mixed(&coltype::r), mixed(&coltype::g), mixed(&coltype::b), mixed(&coltype::a) };
++        }
++    }
++
++    return out;
++}
++#endif
++
+ static void Polymost_SendTexToDriver(int32_t const doalloc,
+                                      vec2_t const siz,
+                                      int32_t const texfmt,
+@@ -1748,6 +1858,9 @@ void uploadtexture(int32_t doalloc, vec2_t siz, int32_t texfmt,
+     const int nodownsize = !!(dameth & DAMETH_NODOWNSIZE) || artimmunity;
+     const int nomiptransfix  = !!(dameth & DAMETH_NOFIX);
+     const int texcompress_ok = !(dameth & DAMETH_NOTEXCOMPRESS) && (glusetexcompr == 2 || (glusetexcompr && !artimmunity));
++#ifdef EDUKE32_EIN
++    bool const alpha = !!(dameth & DAMETH_HASALPHA);
++#endif
+ 
+ #if !defined EDUKE32_GLES
+     int32_t intexfmt;
+@@ -1804,7 +1917,33 @@ void uploadtexture(int32_t doalloc, vec2_t siz, int32_t texfmt,
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+     }
+ 
++#ifdef EDUKE32_EIN
++    // Pictures of fewer pixels than 64 by 64, the fonts' letters among them, are little memory and stay
++    // as they are.
++    bool const small = (siz.x >> miplevel) * (siz.y >> miplevel) < 64 * 64;
++    texcompress_t const compress = hi && texcompress_ok && !small ? glbuild_ein_texcompress() : TEXCOMPRESS_NONE;
++    coltype *stretched = nullptr;
++
++    // WebGL takes S3TC pictures whose sides are multiples of four, at the first level it is given.
++    if (compress == TEXCOMPRESS_S3TC && (((siz.x >> miplevel) | (siz.y >> miplevel)) & 3))
++    {
++        int32_t const step = 4 << miplevel;
++        vec2_t const to = { (siz.x + step - 1) & -step, (siz.y + step - 1) & -step };
++        pic = stretched = polymost_stretchpic(pic, siz, to);
++        siz = tsiz = to;
++    }
++
++    // A texture loaded again may have been of another format or size.
++    if (hi)
++        doalloc |= 1;
++#endif
++
+     if (!miplevel)
++#ifdef EDUKE32_EIN
++        if (compress != TEXCOMPRESS_NONE)
++            polymost_sendcompressed(compress, siz, pic, alpha, 0);
++        else
++#endif
+         Polymost_SendTexToDriver(doalloc, siz, texfmt, pic,
+                                  intexfmt,
+ #if defined EDUKE32_GLES && defined SUPPORT_ETC
+@@ -1818,6 +1957,9 @@ void uploadtexture(int32_t doalloc, vec2_t siz, int32_t texfmt,
+         (glfiltermodes[gltexfiltermode].min == GL_NEAREST ||
+          glfiltermodes[gltexfiltermode].min == GL_LINEAR))
+     {
++#ifdef EDUKE32_EIN
++        Xfree(stretched);
++#endif
+         return;
+     }
+ 
+@@ -1870,6 +2012,11 @@ void uploadtexture(int32_t doalloc, vec2_t siz, int32_t texfmt,
+         }
+ 
+         if (j >= miplevel)
++#ifdef EDUKE32_EIN
++            if (compress != TEXCOMPRESS_NONE)
++                polymost_sendcompressed(compress, siz3, pic, alpha, j - miplevel);
++            else
++#endif
+             Polymost_SendTexToDriver(doalloc, siz3, texfmt, pic,
+                                      intexfmt,
+ #if defined EDUKE32_GLES && defined SUPPORT_ETC
+@@ -1880,6 +2027,10 @@ void uploadtexture(int32_t doalloc, vec2_t siz, int32_t texfmt,
+ 
+         siz2 = siz3;
+     }
++
++#ifdef EDUKE32_EIN
++    Xfree(stretched);
++#endif
+ }
+ 
+ void uploadtextureindexed(int32_t doalloc, vec2_t offset, vec2_t siz, intptr_t tile)
+@@ -2027,6 +2178,29 @@ static void polymost_setuptexture(const int32_t dameth, int filter)
+     }
+ }
+ 
++// The texture of an art sheet; EiN's is made the first time an indexed tile is on it, so true colour
++// has none.
++static GLuint polymost_tilesheet(int32_t const sheet)
++{
++#ifdef EDUKE32_EIN
++    if (!glIsTexture(tilesheetTexIDs[sheet]))
++    {
++        glGenTextures(1, &tilesheetTexIDs[sheet]);
++        buildgl_bindTexture(GL_TEXTURE_2D, tilesheetTexIDs[sheet]);
++        uploadtextureindexed(true, { 0, 0 }, { tilesheetSize, tilesheetSize }, (intptr_t)NULL);
++
++        Tile blankTile;
++        tilepacker_getTile(0, &blankTile);
++        if ((int32_t)blankTile.tilesheetID == sheet)
++        {
++            static char const blankTex[] = { 255, 255, 255, 255 };
++            uploadtextureindexed(false, { (int32_t)blankTile.rect.u, (int32_t)blankTile.rect.v }, { 2, 2 }, (intptr_t)blankTex);
++        }
++    }
++#endif
++    return tilesheetTexIDs[sheet];
++}
++
+ static void gloadtile_art_indexed(int32_t dapic, int32_t dameth, pthtyp *pth, int32_t doalloc)
+ {
+     vec2_16_t const & tsizart = tilesiz[dapic];
+@@ -2052,7 +2226,7 @@ static void gloadtile_art_indexed(int32_t dapic, int32_t dameth, pthtyp *pth, in
+                     //POGO: we have a separate texture for this tile, but we want to merge it back into the tilesheet
+                     glDeleteTextures(1, &pth->glpic);
+                 }
+-                pth->glpic = tilesheetTexIDs[tile.tilesheetID];
++                pth->glpic = polymost_tilesheet(tile.tilesheetID);
+                 doalloc = false;
+             } else if (pth->glpic == tilesheetTexIDs[tile.tilesheetID])
+             {
+@@ -2088,7 +2262,7 @@ static void gloadtile_art_indexed(int32_t dapic, int32_t dameth, pthtyp *pth, in
+     else
+     {
+         tilepacker_getTile(0, &tile);
+-        pth->glpic = tilesheetTexIDs[tile.tilesheetID];
++        pth->glpic = polymost_tilesheet(tile.tilesheetID);
+     }
+ 
+     pth->picnum = dapic;
+@@ -2410,6 +2584,54 @@ uint8_t *gloadindexedtile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_t
      return pic;
  }
  
@@ -1275,7 +1653,7 @@ index 25eb88b..54122dc 100644
 +                row[x].b = cptr[row[x].b];
 +            }
 +
-+        if (effect)
++        if (effect & HICTINT_IN_MEMORY)
 +            hictinting_applypixcolors(row, tsiz.x, dapalnum, false);
 +
 +        if (!glinfo.bgra)
@@ -1293,7 +1671,7 @@ index 25eb88b..54122dc 100644
  coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_t *const tsiz, vec2_t *const siz, char *const onebitalpha, polytintflags_t effect,
                                               int32_t dapalnum, char *const al)
  {
-@@ -2474,6 +2537,9 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
+@@ -2474,6 +2696,9 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
  
      char* cptr = britable[gammabrightness ? 0 : curbrightness];
  
@@ -1303,7 +1681,7 @@ index 25eb88b..54122dc 100644
      for (bssize_t y = 0, j = 0; y < tsiz->y; ++y, j += siz->x)
      {
          coltype tcol, * rpptr = &pic[j];
-@@ -2492,6 +2558,7 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
+@@ -2492,6 +2717,7 @@ coltype *gloadtruecolortile_mdloadskin_shared(char *fn, int32_t picfillen, vec2_
              rpptr[x] = tcol;
          }
      }
@@ -1311,7 +1689,7 @@ index 25eb88b..54122dc 100644
  
      return pic;
  }
-@@ -2593,11 +2660,13 @@ int32_t gloadtile_hi(int32_t dapic, int32_t dapalnum, int32_t facen, hicreplctyp
+@@ -2593,11 +2819,13 @@ int32_t gloadtile_hi(int32_t dapic, int32_t dapalnum, int32_t facen, hicreplctyp
                      Bmemcpy(&pic[siz.x * tsiz.y], pic, (siz.y - tsiz.y) * siz.x << 2);
              }
  
@@ -1325,7 +1703,7 @@ index 25eb88b..54122dc 100644
  
              // end CODEDUP
  
-@@ -2761,13 +2830,13 @@ static inline bool polymost_spriteIsLegacyVoxel(tspritetype const * const tspr)
+@@ -2761,13 +2989,13 @@ static inline bool polymost_spriteIsLegacyVoxel(tspritetype const * const tspr)
  {
      auto const tsprflags = tspr->clipdist;
      auto const picnum = tspr->picnum;
@@ -1341,7 +1719,28 @@ index 25eb88b..54122dc 100644
  }
  
  int32_t polymost_maskWallHasTranslucency(uwalltype const * const wall)
-@@ -6619,7 +6688,7 @@ void polymost_scansector(int32_t sectnum)
+@@ -3335,6 +3563,9 @@ static void polymost_drawpoly(vec2f_t const* const dpxy, int32_t const n, int32_
+         polymost_bindPth(pth);
+ 
+         //POGOTODO: I could move this into bindPth
++#ifdef EDUKE32_EIN
++        polymost_setTextureEffect(polymost_textureEffect(pth, globalpal));
++#endif
+         if (!(pth->flags & PTH_INDEXED))
+             polymost_usePaletteIndexing(false);
+         else if (polymost_usetileshades() != TS_TEXTURE)
+@@ -3698,6 +3929,10 @@ static void polymost_drawpoly(vec2f_t const* const dpxy, int32_t const n, int32_
+         glClientActiveTexture(GL_TEXTURE0);
+     }
+ 
++#ifdef EDUKE32_EIN
++    polymost_setTextureEffect(0);
++#endif
++
+     if (!(pth->flags & PTH_INDEXED))
+     {
+         // restore palette usage if we were just rendering a non-indexed color texture
+@@ -6619,7 +6854,7 @@ void polymost_scansector(int32_t sectnum)
                  ((s.x * gcosang) + (s.y * gsinang) > 0))
              {
                  if ((spr->cstat & (CSTAT_SPRITE_ONE_SIDED|CSTAT_SPRITE_ALIGNMENT)) != (CSTAT_SPRITE_ONE_SIDED|CSTAT_SPRITE_ALIGNMENT_WALL) ||
@@ -1350,6 +1749,55 @@ index 25eb88b..54122dc 100644
                      dmulscale6(sintable[(spr->ang+512)&2047],-s.x, sintable[spr->ang&2047],-s.y) > 0)
                  {
                      if (renderAddTsprite(z, sectnum))
+@@ -9623,6 +9858,9 @@ void polymost_fillpolygon(int32_t npoints)
+     {
+         polymost_bindPth(pth);
+ 
++#ifdef EDUKE32_EIN
++        polymost_setTextureEffect(polymost_textureEffect(pth, globalpal));
++#endif
+         if (!(pth->flags & PTH_INDEXED))
+             polymost_usePaletteIndexing(false);
+ 
+@@ -9647,6 +9885,10 @@ void polymost_fillpolygon(int32_t npoints)
+ 
+     tessectrap((float *)rx1,(float *)ry1,xb1,npoints);
+ 
++#ifdef EDUKE32_EIN
++    polymost_setTextureEffect(0);
++#endif
++
+     if (pth && !(pth->flags & PTH_INDEXED))
+     {
+         // restore palette usage if we were just rendering a non-indexed color texture
+diff --git a/source/build/src/texcache.cpp b/source/build/src/texcache.cpp
+index cc1aa89..5708669 100644
+--- a/source/build/src/texcache.cpp
++++ b/source/build/src/texcache.cpp
+@@ -167,7 +167,7 @@ pthtyp *texcache_fetch(int32_t dapicnum, int32_t dapalnum, int32_t dashade, int3
+      *    effects are applied to the palette 0 texture if it exists
+      */
+ 
+-    polytintflags_t const tintflags = hictinting[dapalnum].f;
++    polytintflags_t const tintflags = HICTINT_LOADED(hictinting[dapalnum].f);
+ 
+     const int32_t checktintpal = (tintflags & HICTINT_APPLYOVERALTPAL) ? 0 : si->palnum;
+     const int32_t checkcachepal = ((tintflags & HICTINT_IN_MEMORY) || ((tintflags & HICTINT_APPLYOVERALTPAL) && si->palnum > 0)) ? dapalnum : si->palnum;
+diff --git a/source/build/src/tiles.cpp b/source/build/src/tiles.cpp
+index c40075d..8f4fc6f 100644
+--- a/source/build/src/tiles.cpp
++++ b/source/build/src/tiles.cpp
+@@ -654,6 +654,10 @@ bool tileLoad(int16_t tileNum)
+         for (type = 0; type <= 1; ++type)
+         {
+             gltexinvalidate(tileNum, 0, (type ? DAMETH_CLAMPED : DAMETH_MASK) | DAMETH_INDEXED);
++#ifdef EDUKE32_EIN
++            // Indexed textures are loaded as they are drawn, and none is in true colour.
++            if (polymost_useindexedtextures())
++#endif
+             texcache_fetch(tileNum, 0, 0, (type ? DAMETH_CLAMPED : DAMETH_MASK) | DAMETH_INDEXED);
+         }
+     }
 diff --git a/source/build/src/voxmodel.cpp b/source/build/src/voxmodel.cpp
 index 350dafb..7f8f780 100644
 --- a/source/build/src/voxmodel.cpp
@@ -2027,9 +2475,18 @@ index e052e0e..f0d7029 100644
              auto const grptype = FindGrpInfo(crcval, st.st_size);
  
 diff --git a/source/duke3d/src/menus.cpp b/source/duke3d/src/menus.cpp
-index 1bc19f6..49707ee 100644
+index 1bc19f6..21f0a72 100644
 --- a/source/duke3d/src/menus.cpp
 +++ b/source/duke3d/src/menus.cpp
+@@ -1187,7 +1187,7 @@ static MenuEntry_t *MEL_RENDERERSETUP[] = {
+ //# endif
+     //&ME_RENDERERSETUP_TEXQUALITY,
+     &ME_RENDERERSETUP_PRECACHE,
+-# ifndef EDUKE32_GLES
++# if !defined EDUKE32_GLES && !defined EDUKE32_EIN
+     &ME_RENDERERSETUP_TEXCACHE,
+ # endif
+     &ME_RENDERERSETUP_MODELS,
 @@ -1617,6 +1617,56 @@ static void netmenu_js_quote(char *dst, int dstsize, const char *src)
      dst[j] = 0;
  }
@@ -2329,6 +2786,15 @@ index 1bc19f6..49707ee 100644
          if ((g_netServer || ud.multimode > 1) && ud.recstat != 2)
          {
              ME_MAIN_NEWGAME.entry = &MEO_MAIN_NEWGAME_NETWORK;
+@@ -3467,7 +3599,7 @@ static void Menu_Pre(MenuID_t cm)
+ 
+         MenuEntry_HideOnCondition(&ME_RENDERERSETUP_TEXQUALITY, !usehightile);
+         MenuEntry_HideOnCondition(&ME_RENDERERSETUP_PRECACHE, !usehightile);
+-# ifndef EDUKE32_GLES
++# if !defined EDUKE32_GLES && !defined EDUKE32_EIN
+         MenuEntry_HideOnCondition(&ME_RENDERERSETUP_TEXCACHE, !(glusetexcompr && usehightile));
+ # endif
+ //# ifdef USE_GLEXT
 @@ -3613,6 +3745,9 @@ static void Menu_Pre(MenuID_t cm)
              !s_netHosting || s_netMyConnectIndex != 0
              || g_player[myconnectindex].ps == NULL
